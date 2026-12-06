@@ -1,0 +1,30 @@
+// Offline-Speicher für den Gym Tracker
+const CACHE = 'gym-3ac106a0';
+const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys()
+    .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+// Seite: erst Netz (für Updates, max. 3 s), sonst aus dem Speicher. Rest: aus dem Speicher.
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  if (req.mode === 'navigate') {
+    e.respondWith((async () => {
+      try {
+        const net = await Promise.race([fetch(req), new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 3000))]);
+        const c = await caches.open(CACHE); c.put('./index.html', net.clone());
+        return net;
+      } catch (_) {
+        return (await caches.match('./index.html')) || (await caches.match('./'));
+      }
+    })());
+    return;
+  }
+  e.respondWith(caches.match(req).then(hit => hit || fetch(req)));
+});

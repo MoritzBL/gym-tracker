@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e0f11">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Gym Tracker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Gym">
+
+<style>
+:root{
+  --bg:#0e0f11; --card:#181a1e; --card2:#212429; --line:#2a2d33;
+  --text:#f2f3f5; --muted:#8b9099; --accent:#c6f432; --accent-ink:#13160a;
+  --danger:#ff5d5d; --done:#1f2a12;
+  --r:14px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 96px);
+  max-width:560px;margin:0 auto;min-height:100vh}
+body.no-tabs{padding-bottom:calc(env(safe-area-inset-bottom) + 32px)}
+h1{font-size:28px;margin:8px 0 16px;letter-spacing:-.02em}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input{font:inherit;color:var(--text)}
+.sub{color:var(--muted);font-size:14px}
+.title{font-weight:600;font-size:17px}
+.label{color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.06em;margin:22px 4px 8px}
+.card{background:var(--card);border-radius:var(--r);padding:14px;margin-bottom:10px}
+.btn{display:block;width:100%;padding:14px;border-radius:12px;font-weight:600;text-align:center}
+.btn.primary{background:var(--accent);color:var(--accent-ink)}
+.btn.sm{width:auto;padding:9px 16px;font-size:15px}
+.btn.big{margin-top:18px;padding:16px;font-size:17px}
+.btn.add{border:1.5px dashed var(--line);color:var(--muted);margin-top:4px}
+.btn.ghost{background:var(--card2)}
+.btn.danger{background:var(--danger);color:#fff}
+.btn.danger-ghost{color:var(--danger);margin-top:8px;font-weight:500}
+.icon{width:40px;height:40px;border-radius:10px;color:var(--muted);font-size:18px;flex:none}
+.icon:active{background:var(--card2)}
+.empty{text-align:center;color:var(--muted);padding:36px 12px}
+.empty b{display:block;color:var(--text);font-size:18px;margin-bottom:6px}
+
+/* Pläne */
+.plan{display:flex;align-items:center;gap:12px}
+.plan-main{flex:1;min-width:0;cursor:pointer}
+.plan-main .title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.banner{display:flex;justify-content:space-between;align-items:center;width:100%;
+  background:var(--done);border:1px solid #3b4d1c;color:var(--accent);
+  padding:14px;border-radius:var(--r);margin-bottom:16px;font-weight:600;text-align:left}
+
+/* Editor */
+.topbar{display:flex;align-items:center;justify-content:space-between;margin:0 -6px 4px}
+.back{color:var(--accent);padding:8px 6px;font-size:16px}
+.name-input{width:100%;background:none;border:0;border-bottom:2px solid var(--line);
+  font-size:28px;font-weight:700;padding:6px 2px;outline:none;letter-spacing:-.02em}
+.name-input:focus{border-color:var(--accent)}
+.ex-edit .row1{display:flex;gap:8px;align-items:center}
+.ex-edit .row1 input{flex:1;min-width:0;background:var(--card2);border:1px solid transparent;
+  border-radius:10px;padding:11px 12px;outline:none}
+.ex-edit .row1 input:focus{border-color:var(--accent)}
+.ex-edit .row2{display:flex;align-items:center;justify-content:space-between;margin-top:10px}
+.stepper{display:flex;align-items:center;gap:4px;background:var(--card2);border-radius:10px;padding:3px}
+.stepper button{width:36px;height:34px;border-radius:8px;font-size:20px}
+.stepper button:active{background:var(--line)}
+.stepper b{min-width:26px;text-align:center}
+.move{display:flex;gap:2px}
+
+/* Workout */
+.wk-head{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:12px}
+.wk-head h1{margin:0}
+.timer{font-variant-numeric:tabular-nums;color:var(--muted);font-size:17px;padding-bottom:4px}
+.ex-title{font-weight:700;font-size:18px}
+.last{color:var(--muted);font-size:13px;margin:2px 0 10px}
+button{touch-action:manipulation}
+.ex-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ex-head.tap{cursor:pointer}
+.chev{color:var(--accent);font-size:14px;transition:transform .2s}
+.ex.complete{background:var(--done);box-shadow:inset 0 0 0 1px #3b4d1c}
+.ex.complete .ex-title{color:var(--accent)}
+.ex.collapsed .chev{transform:rotate(-90deg)}
+.ex.collapsed .last{margin-bottom:0}
+.set-head,.set{display:grid;grid-template-columns:22px 1fr 1fr 44px;gap:6px;align-items:center}
+.set-head{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em;padding:0 0 6px}
+.set-head span:not(:first-child){text-align:center}
+.set{padding:4px 0}
+.set .num{color:var(--muted);text-align:center;font-weight:600}
+.field{display:flex;align-items:stretch;background:var(--card2);border:1px solid transparent;border-radius:10px;min-width:0;overflow:hidden}
+.field:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px rgba(198,244,50,.18)}
+.field input{flex:1;min-width:0;width:100%;text-align:center;background:none;border:0;
+  padding:11px 2px;font-size:17px;font-weight:600;outline:none;font-variant-numeric:tabular-nums;
+  caret-color:transparent}
+.field input::selection{background:transparent}
+.field input::placeholder{color:#5b6068;font-weight:500}
+.arrows{display:flex;flex-direction:column;width:30px;flex:none;border-left:1px solid var(--bg)}
+.arrows button{flex:1;color:var(--muted);font-size:10px;line-height:1}
+.arrows button + button{border-top:1px solid var(--bg)}
+.arrows button:active{background:var(--line);color:var(--text)}
+.check{width:44px;height:44px;border-radius:10px;background:var(--card2);color:#5b6068;font-size:20px;font-weight:700}
+.set.done .check{background:var(--accent);color:var(--accent-ink)}
+.set.done .field{background:#141a0c}
+.set.done .field input{color:var(--accent)}
+
+/* Progress */
+.list-item{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer}
+.list-item .arrow{color:var(--muted);font-size:20px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.tile{background:var(--card);border-radius:12px;padding:10px 12px}
+.tile .v{font-weight:700;font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tile .k{color:var(--muted);font-size:12px}
+/* Kalender */
+.cal{padding:16px 14px 14px;background:linear-gradient(180deg,#1c1f24 0%,var(--card) 60%)}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin:0 2px 14px}
+.cal-month{font-size:21px;font-weight:700;letter-spacing:-.02em}
+.cal-month span{color:var(--muted);font-weight:500}
+.cal-nav{display:flex;gap:6px;align-items:center}
+.cal-nav button{width:36px;height:36px;border-radius:50%;background:var(--card2);font-size:20px;line-height:1;color:var(--text)}
+.cal-nav button:active{background:var(--line)}
+.cal-nav .cal-today{width:auto;padding:0 12px;border-radius:999px;font-size:13px;font-weight:600;color:var(--accent)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center}
+.cal-grid.wd{margin-bottom:6px}
+.cal-grid.wd span{color:var(--muted);font-size:11px;font-weight:600;letter-spacing:.04em}
+.cal-grid.wd span:nth-child(n+6){opacity:.6}
+.day{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;aspect-ratio:1;
+  border-radius:11px;font-size:14px;font-weight:500;font-variant-numeric:tabular-nums;color:#a3a8b0;
+  background:rgba(255,255,255,.035);width:100%}
+.day.out{background:none;color:#3a3e45}
+.day.on{color:#fff;font-weight:700;box-shadow:0 6px 14px -8px var(--glow);transition:transform .12s}
+.day.on:active{transform:scale(.92)}
+.day small{position:absolute;bottom:3px;font-size:9px;font-weight:700;opacity:.85}
+.day.today:not(.on){color:var(--accent);font-weight:700;box-shadow:inset 0 0 0 1.5px var(--accent)}
+.day.on.today::after{content:'';position:absolute;top:5px;right:5px;width:5px;height:5px;border-radius:50%;background:#fff}
+.day.sel{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--text)}
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.legend span{display:flex;align-items:center;gap:7px;padding:5px 10px 5px 8px;border-radius:999px;font-size:13px;
+  background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--text)}
+.legend span i{width:9px;height:9px;border-radius:50%;background:var(--c)}
+.legend b{color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
+.pdot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none;margin-right:8px;vertical-align:1px}
+.swatches{display:grid;grid-template-columns:repeat(8,1fr);gap:8px}
+.sw{aspect-ratio:1;border-radius:50%;background:var(--c);color:#fff;font-weight:800;font-size:15px;
+  box-shadow:0 4px 10px -6px var(--c);transition:transform .12s}
+.sw:active{transform:scale(.88)}
+.sw.on{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--c)}
+.chip{display:inline-flex;gap:8px;align-items:center;background:var(--card2);border-radius:999px;padding:7px 14px;font-size:14px;margin:2px 0 10px}
+.chip b{color:var(--muted)}
+/* Plan-Karten (gedrückt halten) */
+.plan{position:relative;overflow:hidden;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .15s}
+.plan::before{content:'';position:absolute;inset:0;background:rgba(198,244,50,.16);transform:scaleX(0);transform-origin:left}
+.plan.pressing{transform:scale(.97);transition:transform .55s}
+.plan.pressing::before{transform:scaleX(1);transition:transform .55s linear}
+.plan > *{position:relative}
+.start-pill{background:var(--accent);color:var(--accent-ink);font-weight:600;font-size:15px;padding:9px 16px;border-radius:12px;flex:none}
+.hint{color:var(--muted);font-size:13px;text-align:center;margin:4px 0 12px}
+.ex-name{flex:1;min-width:0}
+.ex-tools{display:flex;align-items:center;gap:2px}
+.icon.x{width:34px;height:34px;font-size:15px}
+.extra{color:var(--accent)}
+/* Übungs-Auswahl */
+.dlg-box.sheet{max-height:80vh;display:flex;flex-direction:column}
+.pick-input{width:100%;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:12px;outline:none;font-size:16px}
+.pick-input:focus{border-color:var(--accent)}
+.pick-list{overflow-y:auto;margin-top:10px;min-height:60px}
+.pick-item{display:block;width:100%;text-align:left;padding:13px 6px;border-bottom:1px solid var(--line);font-size:16px}
+.pick-item.new{color:var(--accent);font-weight:600}
+#chart{position:relative;height:210px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#chart svg{display:block;width:100%;height:100%;overflow:visible}
+#chart .tip{position:absolute;top:0;transform:translateX(-50%);background:var(--text);color:var(--bg);
+  border-radius:8px;padding:5px 9px;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;display:none}
+#chart .tip small{display:block;font-weight:500;opacity:.65;font-size:11px}
+.chart-title{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.set-actions{display:flex;gap:8px;margin-top:8px}
+.set-actions button{flex:1;padding:9px;border-radius:10px;background:var(--card2);color:var(--muted);font-size:14px;font-weight:600}
+
+/* Verlauf */
+.hist-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.hist-ex{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line);font-size:15px}
+.hist-ex:first-of-type{margin-top:8px}
+.hist-ex span{color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+
+/* Daten */
+.status{display:flex;gap:10px;align-items:center}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--muted);flex:none}
+.dot.on{background:var(--accent)}
+.stack > * + *{margin-top:10px}
+
+/* Tabs */
+#tabs{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;
+  background:rgba(14,15,17,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border-top:1px solid var(--line);padding:6px 0 calc(env(safe-area-inset-bottom) + 6px)}
+#tabs .in{display:flex;width:100%;max-width:560px}
+#tabs button{flex:1;padding:8px 0;color:var(--muted);font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px}
+#tabs button svg{width:24px;height:24px}
+#tabs button.on{color:var(--accent)}
+body.no-tabs #tabs{display:none}
+
+/* Dialog & Toast */
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;
+  padding:16px 16px calc(env(safe-area-inset-bottom) + 16px);z-index:20}
+.dlg.hidden{display:none}
+.dlg-box{background:var(--card);border-radius:18px;padding:20px;width:100%;max-width:520px}
+.dlg-box h3{margin:0 0 6px;font-size:19px}
+.dlg-box p{margin:0 0 18px;color:var(--muted)}
+.dlg-box .row{display:flex;gap:10px}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 90px);transform:translateX(-50%) translateY(20px);
+  background:var(--text);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:600;font-size:14px;
+  opacity:0;pointer-events:none;transition:.2s;z-index:30;white-space:nowrap}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<main id="app"></main>
+
+<nav id="tabs"><div class="in">
+  <button data-a="tab" data-v="plans"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/></svg>Pläne</button>
+  <button data-a="tab" data-v="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/></svg>Progress</button>
+  <button data-a="tab" data-v="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>Verlauf</button>
+  <button data-a="tab" data-v="data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Daten</button>
+</div></nav>
+
+<div id="dlg" class="dlg hidden"></div>
+<div id="toast"></div>
+<input type="file" id="importFile" accept=".json,application/json" hidden>
+
+<script>
+/* ---------- Speicher ---------- */
+const KEY = 'gymtracker.v1';
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const blank = () => ({ exercises: [], exAlias: {}, plans: [], history: [], deleted: [], active: null, updatedAt: 0 });
+const norm = s => String(s || '').trim().toLowerCase();
+
+/* Übungen sind eigene Karten (S.exercises). Pläne und Workouts verweisen nur per exId darauf.
+   migrate() wandelt ältere Daten um, in denen Übungen direkt im Plan standen. */
+function migrate(s) {
+  s.exercises = Array.isArray(s.exercises) ? s.exercises : [];
+  s.exAlias = s.exAlias && typeof s.exAlias === 'object' ? s.exAlias : {};
+  const byName = new Map(s.exercises.map(e => [norm(e.name), e]));
+  const ensure = (id, name) => {
+    if (id && s.exercises.some(e => e.id === id)) return id;
+    if (id && s.exAlias[id]) return s.exAlias[id];
+    const hit = byName.get(norm(name));
+    if (hit) { if (id) s.exAlias[id] = hit.id; return hit.id; }
+    const n = { id: id || uid(), name: String(name || '').trim() || 'Übung' };
+    s.exercises.push(n); byName.set(norm(n.name), n);
+    return n.id;
+  };
+  for (const p of s.plans)
+    p.exercises = (p.exercises || []).filter(e => e.exId || String(e.name || '').trim())
+      .map(e => e.exId ? { exId: ensure(e.exId, e.name), sets: e.sets || 3 } : { exId: ensure(e.id, e.name), sets: e.sets || 3 });
+  for (const w of s.history.slice().sort((a, b) => a.end - b.end)) for (const e of w.exercises) ensure(e.exId, e.name);
+  for (const p of s.plans) if (p.color == null) p.color = nextColor(s);
+  if (s.active) for (const e of s.active.exercises) e.exId = ensure(e.exId, e.name);
+  return s;
+}
+
+function nextColor(s) {
+  const used = new Set(s.plans.map(p => p.color).filter(c => c != null));
+  let i = 0; while (used.has(i)) i++;
+  return i;
+}
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && Array.isArray(s.plans)) return migrate(Object.assign(blank(), s));
+  } catch (e) {}
+  return blank();
+}
+function persistLocal() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function save() { S.updatedAt = Date.now(); persistLocal(); Sync.queueState(); }
+
+let S = load();
+
+/* Synchronisierung mit dem Claude-Konto (nur wenn als Claude-Artifact geöffnet).
+   Selbst gehostet läuft die App nur mit dem Browser-Speicher. */
+const clone = o => JSON.parse(JSON.stringify(o));
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+
+const Sync = {
+  on: false, stateRef: null, wcol: null, timer: null, chain: Promise.resolve(),
+  run(fn) { this.chain = this.chain.then(fn).catch(e => console.warn('sync', e)); return this.chain; },
+  queueState() {
+    if (!this.on) return;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.pushState(), 700);
+  },
+  pushState() {
+    const body = clone({ exercises: S.exercises, exAlias: S.exAlias, plans: S.plans, active: S.active, deleted: S.deleted.slice(-500), updatedAt: S.updatedAt });
+    this.run(() => this.stateRef.set(body));
+  },
+  putWorkout(w) { if (this.on) { const b = clone(w); this.run(() => this.wcol.doc(b.id).set(b)); } },
+  delWorkout(id) { if (this.on) this.run(() => this.wcol.doc(id).delete()); },
+  async init() {
+    try {
+      if (!window.claude || typeof window.claude.use !== 'function') return;
+      const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]);
+      if (!db || !user) return;
+      const id = await user.id();
+      if (!id) return;
+      const stateRef = db.doc('data/users/' + id + '/state');
+      const wcol = stateRef.collection('workouts');
+      const snap = await withTimeout(stateRef.get(), 10000);
+      let pushState = !snap.exists;
+      let toUpload = S.history.slice();
+
+      if (snap.exists) {
+        const d = clone(snap.data() || {});
+        const ws = await withTimeout(wcol.get(), 10000);
+        const remote = ws.docs.map(x => x.exists ? clone(x.data()) : null).filter(Boolean);
+        const deleted = new Set([...(d.deleted || []), ...S.deleted]);
+        if ((S.updatedAt || 0) > (d.updatedAt || 0)) pushState = true;
+        else {
+          S.plans = d.plans || []; S.active = d.active || null; S.updatedAt = d.updatedAt || 0;
+          S.exercises = d.exercises || []; S.exAlias = d.exAlias || {};
+        }
+        S.deleted = [...deleted];
+        const ids = new Set(remote.map(w => w.id));
+        toUpload = S.history.filter(w => !ids.has(w.id) && !deleted.has(w.id));
+        S.history = remote.concat(toUpload).filter(w => !deleted.has(w.id));
+        const before = JSON.stringify([S.exercises, S.exAlias, S.plans]);
+        migrate(S);
+        if (JSON.stringify([S.exercises, S.exAlias, S.plans]) !== before) pushState = true;
+      }
+      this.stateRef = stateRef; this.wcol = wcol; this.on = true;
+      persistLocal();
+      if (pushState) this.pushState();
+      toUpload.forEach(w => this.putWorkout(w));
+      if (S.active && view.name === 'plans') view = { name: 'workout' };
+      render();
+    } catch (e) { console.warn('Sync nicht verfügbar', e); }
+  }
+};
+
+/* ---------- Helfer ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) ? n : null; };
+const de = n => String(Math.round(n * 100) / 100).replace('.', ',');
+const fmtSet = s => (s.w ? de(s.w) + ' × ' : '') + s.r + (s.w ? '' : ' Wdh.');
+const fmtDate = ts => new Date(ts).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+const shortDate = ts => {
+  const d = Math.floor((Date.now() - ts) / 864e5);
+  return d === 0 ? 'heute' : d === 1 ? 'gestern' : d < 7 ? 'vor ' + d + ' Tagen' : new Date(ts).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+};
+const plan = id => S.plans.find(p => p.id === id);
+const sortedHist = () => S.history.slice().sort((a, b) => b.end - a.end);
+
+const canon = id => S.exAlias[id] || id;
+const exById = id => S.exercises.find(e => e.id === canon(id));
+const exName = id => (exById(id) || {}).name || 'Übung';
+function addExercise(name) {
+  name = String(name || '').trim();
+  const hit = S.exercises.find(e => norm(e.name) === norm(name));
+  if (hit) return hit.id;
+  const n = { id: uid(), name };
+  S.exercises.push(n);
+  return n.id;
+}
+/* alle Einheiten einer Übung, älteste zuerst – unabhängig vom Plan */
+function sessionsFor(exId) {
+  const out = [];
+  for (const w of S.history.slice().sort((a, b) => a.end - b.end)) {
+    const e = w.exercises.find(e => canon(e.exId) === exId);
+    if (e && e.sets.length) out.push({ wid: w.id, end: w.end, sets: e.sets, planName: w.planName });
+  }
+  return out;
+}
+function lastFor(ex) {
+  const ss = sessionsFor(canon(ex.exId));
+  return ss.length ? ss[ss.length - 1].sets : null;
+}
+function lastOfPlan(id) { const w = sortedHist().find(w => w.planId === id); return w ? w.end : null; }
+
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 1800);
+}
+function ask(title, text, ok, danger) {
+  return new Promise(res => {
+    const d = $('#dlg');
+    d.innerHTML = `<div class="dlg-box"><h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}
+      <div class="row"><button class="btn ghost" data-r="0">Abbrechen</button>
+      <button class="btn ${danger ? 'danger' : 'primary'}" data-r="1">${esc(ok)}</button></div></div>`;
+    d.classList.remove('hidden');
+    d.onclick = e => {
+      const b = e.target.closest('[data-r]');
+      if (!b && e.target !== d) return;
+      d.classList.add('hidden'); d.onclick = null;
+      res(!!b && b.dataset.r === '1');
+    };
+  });
+}
+
+function askText(title, value) {
+  return new Promise(res => {
+    const d = $('#dlg');
+    d.innerHTML = `<div class="dlg-box"><h3>${esc(title)}</h3>
+      <input id="askT" class="pick-input" value="${esc(value)}" autocomplete="off" enterkeyhint="done">
+      <div class="row" style="margin-top:14px"><button class="btn ghost" data-r="0">Abbrechen</button>
+      <button class="btn primary" data-r="1">Speichern</button></div></div>`;
+    d.classList.remove('hidden');
+    const i = $('#askT');
+    const done = v => { d.classList.add('hidden'); d.onclick = null; res(v); };
+    i.onkeydown = e => { if (e.key === 'Enter') done(i.value.trim()); };
+    d.onclick = e => {
+      const b = e.target.closest('[data-r]');
+      if (!b) { if (e.target === d) done(null); return; }
+      done(b.dataset.r === '1' ? i.value.trim() : null);
+    };
+    setTimeout(() => { i.focus(); i.select(); }, 50);
+  });
+}
+
+/* Übung auswählen oder neu anlegen. Liefert die exId oder null. */
+function pickExercise(title, excludeIds) {
+  return new Promise(res => {
+    const d = $('#dlg');
+    const ex = new Set(excludeIds.map(canon));
+    d.innerHTML = `<div class="dlg-box sheet"><h3>${esc(title)}</h3>
+      <input id="pickQ" class="pick-input" placeholder="Übung suchen oder neu anlegen" autocomplete="off" enterkeyhint="done">
+      <div id="pickList" class="pick-list"></div>
+      <button class="btn ghost" data-r="cancel" style="margin-top:12px">Abbrechen</button></div>`;
+    d.classList.remove('hidden');
+    const q = $('#pickQ'), list = $('#pickList');
+    const draw = () => {
+      const t = q.value.trim();
+      const items = S.exercises.filter(e => !ex.has(e.id) && norm(e.name).includes(norm(t)))
+        .sort((a, b) => a.name.localeCompare(b.name, 'de'));
+      const exact = S.exercises.some(e => norm(e.name) === norm(t));
+      list.innerHTML = (t && !exact ? `<button class="pick-item new" data-r="new">+ „${esc(t)}“ neu anlegen</button>` : '') +
+        items.map(e => `<button class="pick-item" data-r="ex" data-id="${e.id}">${esc(e.name)}</button>`).join('') +
+        (!t && !items.length ? `<div class="sub" style="padding:10px 4px">Tippe den Namen einer neuen Übung ein.</div>` : '');
+    };
+    const done = v => { d.classList.add('hidden'); d.onclick = null; res(v); };
+    q.oninput = draw;
+    q.onkeydown = e => {
+      if (e.key !== 'Enter') return;
+      const t = q.value.trim(); if (!t) return;
+      const hit = S.exercises.find(x => norm(x.name) === norm(t));
+      if (hit && ex.has(hit.id)) { toast('Ist schon drin'); return; }
+      done(hit ? hit.id : addExercise(t));
+    };
+    d.onclick = e => {
+      const b = e.target.closest('[data-r]');
+      if (!b) { if (e.target === d) done(null); return; }
+      if (b.dataset.r === 'cancel') done(null);
+      else if (b.dataset.r === 'new') done(addExercise(q.value));
+      else done(b.dataset.id);
+    };
+    draw();
+    q.focus();
+  });
+}
+
+/* ---------- Ansichten ---------- */
+let view = S.active ? { name: 'workout' } : { name: 'plans' };
+
+function render() {
+  const app = $('#app');
+  const v = view.name;
+  document.body.classList.toggle('no-tabs', v === 'workout' || v === 'plan');
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  chartPts = null;
+  app.innerHTML = v === 'plan' ? vPlan() : v === 'workout' ? vWorkout() : v === 'history' ? vHistory() : v === 'data' ? vData() : v === 'progress' ? vProgress() : vPlans();
+  tick();
+  drawChart();
+}
+
+/* ---------- Progress ---------- */
+let chartPts = null;
+const topSet = sets => sets.reduce((b, s) => (!b || s.w > b.w || (s.w === b.w && s.r > b.r)) ? s : b, null);
+const shortD = ts => new Date(ts).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+
+function progList() {
+  return S.exercises.map(ex => { const ss = sessionsFor(ex.id); return ss.length ? { ex, ss } : null; })
+    .filter(Boolean)
+    .sort((a, b) => b.ss[b.ss.length - 1].end - a.ss[a.ss.length - 1].end);
+}
+
+function vProgress() {
+  if (view.ex) return vProgressExercise();
+  const items = progList();
+  if (!items.length) return `<h1>Progress</h1><div class="empty"><b>Noch keine Daten</b>Sobald du ein Workout beendet hast, siehst du hier deine Übungen.</div>`;
+  return `<h1>Progress</h1>` + items.map(({ ex, ss }) => {
+    const last = ss[ss.length - 1];
+    return `<div class="card list-item" data-a="pex" data-id="${esc(ex.id)}">
+      <div><div class="title">${esc(ex.name)}</div><div class="sub">Zuletzt ${fmtSet(topSet(last.sets))} · ${shortDate(last.end)} · ${ss.length}×</div></div>
+      <span class="arrow">›</span></div>`;
+  }).join('');
+}
+
+function vProgressExercise() {
+  const x = exById(view.ex);
+  const ss = x ? sessionsFor(x.id) : [];
+  if (!ss.length) { view = { name: 'progress' }; return vProgress(); }
+  const bw = ss.every(s => topSet(s.sets).w === 0);
+  const unit = bw ? 'Wdh.' : 'kg';
+  chartPts = ss.map(s => {
+    const t = bw ? s.sets.reduce((b, c) => c.r > b.r ? c : b) : topSet(s.sets);
+    return { y: bw ? t.r : t.w, set: t, end: s.end };
+  });
+  const best = chartPts.reduce((b, p) => (p.y > b.y || (p.y === b.y && p.set.r > b.set.r)) ? p : b);
+  const diff = chartPts[chartPts.length - 1].y - chartPts[0].y;
+  const diffTxt = (diff > 0 ? '+' : diff < 0 ? '−' : '±') + de(Math.abs(diff)) + ' ' + unit;
+  return `<div class="topbar"><button class="back" data-a="pback">‹ Progress</button>
+      <button class="back" data-a="exrename" data-id="${esc(x.id)}">Umbenennen</button></div>
+    <h1>${esc(x.name)}</h1>
+    <div class="tiles">
+      <div class="tile"><div class="v">${fmtSet(best.set)}</div><div class="k">Bester Satz</div></div>
+      <div class="tile"><div class="v">${diffTxt}</div><div class="k">seit Start</div></div>
+      <div class="tile"><div class="v">${ss.length}×</div><div class="k">trainiert</div></div>
+    </div>
+    <div class="card">
+      <div class="chart-title"><b>${bw ? 'Max. Wiederholungen' : 'Schwerster Satz'}</b><span class="sub">${unit} pro Training</span></div>
+      <div id="chart"></div>
+    </div>
+    <div class="label">Alle Einheiten</div>
+    ${ss.slice().reverse().map(s => `<div class="card hist-head">
+      <div><div class="sub">${fmtDate(s.end)} · ${esc(s.planName)}</div>
+      <div style="margin-top:4px;font-variant-numeric:tabular-nums">${s.sets.map(fmtSet).join(' · ')}</div></div>
+      <button class="icon" data-a="sessdel" data-id="${s.wid}" aria-label="Einheit löschen">✕</button></div>`).join('')}`;
+}
+
+function niceTicks(min, max) {
+  if (min === max) { min -= max >= 10 ? 5 : 2; max += max >= 10 ? 5 : 2; }
+  min = Math.max(0, min);
+  const raw = (max - min) / 3, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map(s => s * mag).find(s => s >= raw);
+  const lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step, t = [];
+  for (let v = lo; v <= hi + 1e-9; v += step) t.push(+v.toFixed(4));
+  return t;
+}
+
+function drawChart() {
+  const box = $('#chart');
+  if (!box || !chartPts || !chartPts.length) return;
+  const P = chartPts, n = P.length;
+  const W = box.clientWidth, H = box.clientHeight, L = 34, R = 12, T = 30, B = 24;
+  const ticks = niceTicks(Math.min(...P.map(p => p.y)), Math.max(...P.map(p => p.y)));
+  const y0 = ticks[0], y1 = ticks[ticks.length - 1];
+  const X = i => n === 1 ? L + (W - L - R) / 2 : L + i * (W - L - R) / (n - 1);
+  const Y = v => T + (H - T - B) * (1 - (v - y0) / ((y1 - y0) || 1));
+  const grid = ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" stroke="#2a2d33" stroke-width="1"/>
+    <text x="${L - 8}" y="${Y(t) + 4}" text-anchor="end" fill="#8b9099" font-size="11">${de(t)}</text>`).join('');
+  const xl = `<text x="${X(0)}" y="${H - 4}" text-anchor="${n === 1 ? 'middle' : 'start'}" fill="#8b9099" font-size="11">${shortD(P[0].end)}</text>` +
+    (n > 1 ? `<text x="${X(n - 1)}" y="${H - 4}" text-anchor="end" fill="#8b9099" font-size="11">${shortD(P[n - 1].end)}</text>` : '');
+  const line = n > 1 ? `<path d="${P.map((p, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(p.y).toFixed(1)).join(' ')}" fill="none" stroke="#c6f432" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : '';
+  const dots = P.map((p, i) => `<circle cx="${X(i)}" cy="${Y(p.y)}" r="4" fill="#c6f432" stroke="#181a1e" stroke-width="2"/>`).join('');
+  const lp = P[n - 1];
+  const lastLbl = `<text id="lastLbl" x="${X(n - 1)}" y="${Y(lp.y) - 10}" text-anchor="${n === 1 ? 'middle' : 'end'}" fill="#f2f3f5" font-size="12" font-weight="600">${de(lp.y)}</text>`;
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${grid}${xl}
+    <line id="xh" y1="${T - 6}" y2="${H - B}" stroke="#8b9099" stroke-width="1" stroke-dasharray="3 3" style="display:none"/>
+    ${line}${dots}${lastLbl}</svg><div class="tip"></div>`;
+  const tip = box.querySelector('.tip'), xh = box.querySelector('#xh'), ll = box.querySelector('#lastLbl');
+  const show = ev => {
+    const r = box.getBoundingClientRect(), px = ev.clientX - r.left;
+    let i = 0, d = 1e9;
+    P.forEach((p, k) => { const dd = Math.abs(X(k) - px); if (dd < d) { d = dd; i = k; } });
+    const x = X(i);
+    xh.setAttribute('x1', x); xh.setAttribute('x2', x); xh.style.display = '';
+    tip.innerHTML = `${fmtSet(P[i].set)}<small>${fmtDate(P[i].end)}</small>`;
+    tip.style.display = 'block';
+    tip.style.left = Math.min(W - tip.offsetWidth / 2, Math.max(tip.offsetWidth / 2, x)) + 'px';
+    tip.style.top = Math.max(-8, Y(P[i].y) - tip.offsetHeight - 12) + 'px';
+    ll.style.display = 'none';
+  };
+  const hide = () => { tip.style.display = 'none'; xh.style.display = 'none'; ll.style.display = ''; };
+  box.onpointerdown = show;
+  box.onpointermove = e => { if (e.pointerType === 'mouse' || e.buttons) show(e); };
+  box.onpointerleave = e => { if (e.pointerType === 'mouse') hide(); };
+}
+window.addEventListener('resize', () => drawChart());
+
+function vPlans() {
+  const banner = S.active ? `<button class="banner" data-a="resume"><span>Workout läuft · ${esc(S.active.planName)}</span><span>Weiter →</span></button>` : '';
+  const list = S.plans.length ? S.plans.map(p => {
+    const last = lastOfPlan(p.id);
+    const n = p.exercises.length;
+    return `<div class="card plan" data-plan="${p.id}">
+      <div class="plan-main">
+        <div class="title"><i class="pdot" style="background:${PALETTE[(p.color || 0) % PALETTE.length]}"></i>${esc(p.name || 'Unbenannt')}</div>
+        <div class="sub">${n} ${n === 1 ? 'Übung' : 'Übungen'}${last ? ' · zuletzt ' + shortDate(last) : ''}</div>
+      </div>
+      <span class="start-pill">Start</span>
+    </div>`;
+  }).join('') + `<p class="hint">Tippen zum Starten · gedrückt halten zum Bearbeiten</p>`
+    : `<div class="empty"><b>Noch keine Pläne</b>Leg einen Plan an, z. B. Push, Pull oder Beine.</div>`;
+  return `<h1>Pläne</h1>${banner}${list}<button class="btn add" data-a="newplan">+ Neuer Plan</button>`;
+}
+
+function vPlan() {
+  const p = plan(view.id);
+  if (!p) { view = { name: 'plans' }; return vPlans(); }
+  const ex = p.exercises.map((e, i) => `<div class="card ex-edit">
+      <div class="row1">
+        <div class="title ex-name">${esc(exName(e.exId))}</div>
+        <button class="icon" data-a="exdel" data-i="${i}" aria-label="Aus Plan entfernen">✕</button>
+      </div>
+      <div class="row2">
+        <div class="stepper"><button data-a="sets" data-d="-1" data-i="${i}" aria-label="weniger">−</button><b>${e.sets}</b><button data-a="sets" data-d="1" data-i="${i}" aria-label="mehr">+</button></div>
+        <span class="sub">${e.sets === 1 ? 'Satz' : 'Sätze'}</span>
+        <div class="move"><button class="icon" data-a="move" data-d="-1" data-i="${i}" ${i === 0 ? 'disabled style="opacity:.25"' : ''}>↑</button><button class="icon" data-a="move" data-d="1" data-i="${i}" ${i === p.exercises.length - 1 ? 'disabled style="opacity:.25"' : ''}>↓</button></div>
+      </div>
+    </div>`).join('');
+  return `<div class="topbar"><button class="back" data-a="back">‹ Pläne</button></div>
+    <input class="name-input" data-f="planname" value="${esc(p.name)}" placeholder="Name, z. B. Push" enterkeyhint="done">
+    <div class="label">Farbe</div>
+    <div class="swatches">${PALETTE.map((c, i) => {
+      const other = S.plans.find(x => x !== p && x.color === i);
+      return `<button class="sw${p.color === i ? ' on' : ''}" data-a="color" data-i="${i}" style="--c:${c}" aria-label="Farbe ${i + 1}${other ? ', schon bei ' + esc(other.name) : ''}">${p.color === i ? '✓' : ''}</button>`;
+    }).join('')}</div>
+    <div class="label">Übungen</div>
+    ${ex || '<div class="sub" style="padding:0 4px 10px">Noch keine Übungen.</div>'}
+    <button class="btn add" data-a="exadd">+ Übung hinzufügen</button>
+    <button class="btn primary big" data-a="start" data-id="${p.id}">Workout starten</button>
+    <button class="btn danger-ghost" data-a="plandel">Plan löschen</button>`;
+}
+
+function vWorkout() {
+  const a = S.active;
+  if (!a) { view = { name: 'plans' }; return vPlans(); }
+  const field = (f, ei, si, val, ph, mode) => `<div class="field">
+      <input data-f="${f}" data-e="${ei}" data-s="${si}" value="${esc(val)}" placeholder="${esc(ph || '–')}" inputmode="${mode}" autocomplete="off">
+      <div class="arrows">
+        <button data-a="step" data-k="${f}" data-d="1" data-e="${ei}" data-s="${si}" data-ph="${esc(ph)}" tabindex="-1" aria-label="plus 1">▲</button>
+        <button data-a="step" data-k="${f}" data-d="-1" data-e="${ei}" data-s="${si}" data-ph="${esc(ph)}" tabindex="-1" aria-label="minus 1">▼</button>
+      </div></div>`;
+  const ex = a.exercises.map((e, ei) => {
+    const last = lastFor(e);
+    const complete = e.sets.length > 0 && e.sets.every(s => s.done);
+    const collapsed = complete && !e.open;
+    const head = `<div class="ex-head${complete ? ' tap' : ''}" ${complete ? `data-a="extoggle" data-e="${ei}"` : ''}>
+        <div class="ex-title">${complete ? '✓ ' : ''}${esc(exName(e.exId))}</div>
+        <div class="ex-tools">${complete ? '<span class="chev">▼</span>' : ''}<button class="icon x" data-a="wkexdel" data-e="${ei}" aria-label="Übung entfernen">✕</button></div></div>`;
+    if (collapsed) {
+      return `<div class="card ex complete collapsed">${head}
+        <div class="last">${e.sets.map(s => fmtSet({ w: num(s.w) || 0, r: num(s.r) })).join(' · ')}</div></div>`;
+    }
+    const rows = e.sets.map((s, si) => {
+      const ref = (last && (last[si] || last[last.length - 1])) || null;
+      const prev = si > 0 ? e.sets[si - 1] : null;
+      const phW = ref ? (ref.w ? de(ref.w) : '') : (prev && prev.w ? prev.w : '');
+      const phR = ref ? String(ref.r) : (prev && prev.r ? prev.r : '');
+      return `<div class="set${s.done ? ' done' : ''}">
+        <span class="num">${si + 1}</span>
+        ${field('w', ei, si, s.w, phW, 'decimal')}
+        ${field('r', ei, si, s.r, phR, 'numeric')}
+        <button class="check" data-a="check" data-e="${ei}" data-s="${si}" data-pw="${esc(phW)}" data-pr="${esc(phR)}" aria-label="Satz abhaken">✓</button>
+      </div>`;
+    }).join('');
+    return `<div class="card ex${complete ? ' complete' : ''}">
+      ${head}
+      <div class="last">${last ? 'Letztes Mal: ' + last.map(fmtSet).join(' · ') : 'Noch kein Eintrag'}${e.extra ? ' · <span class="extra">nur heute</span>' : ''}</div>
+      <div class="set-head"><span>#</span><span>kg</span><span>Wdh.</span><span></span></div>
+      ${rows}
+      <div class="set-actions"><button data-a="setadd" data-e="${ei}">+ Satz</button>${e.sets.length > 1 ? `<button data-a="setrem" data-e="${ei}">− Satz</button>` : ''}</div>
+    </div>`;
+  }).join('');
+  return `<div class="topbar"><button class="back" data-a="back">‹ Pläne</button></div>
+    <div class="wk-head"><h1>${esc(a.planName)}</h1><div class="timer" id="timer"></div></div>
+    ${ex || '<div class="empty">Keine Übungen in diesem Training.</div>'}
+    <button class="btn add" data-a="wkexadd">+ Übung hinzufügen</button>
+    <p class="hint">Hinzufügen und Entfernen gilt nur für dieses Training, der Plan bleibt gleich.</p>
+    <button class="btn primary big" data-a="finish">Workout beenden</button>
+    <button class="btn danger-ghost" data-a="discard">Workout verwerfen</button>`;
+}
+
+/* ---------- Verlauf mit Kalender ---------- */
+const PALETTE = ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181', '#008300', '#9085e9', '#e66767'];
+const NOPLAN = '#5b6068';
+const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+const cal = { y: new Date().getFullYear(), m: new Date().getMonth(), sel: null };
+const dayKey = ts => { const d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const colorIdx = w => { const p = plan(w.planId); return p && p.color != null ? p.color : w.planColor; };
+const wColor = w => { const i = colorIdx(w); return i != null ? PALETTE[i % PALETTE.length] : NOPLAN; };
+const wName = w => (plan(w.planId) || {}).name || w.planName;
+
+function vCalendar() {
+  const { y, m } = cal;
+  const offset = (new Date(y, m, 1).getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate();
+  const byDay = new Map(), legend = new Map();
+  let count = 0;
+  for (const w of S.history.slice().sort((a, b) => a.end - b.end)) {
+    const d = new Date(w.end);
+    if (d.getFullYear() !== y || d.getMonth() !== m) continue;
+    count++;
+    const k = dayKey(w.end), c = wColor(w), n = wName(w);
+    if (!byDay.has(k)) byDay.set(k, []);
+    if (!byDay.get(k).includes(c)) byDay.get(k).push(c);
+    const l = legend.get(n) || { c, n: 0 }; l.n++; legend.set(n, l);
+  }
+  const now = new Date(), isNow = now.getFullYear() === y && now.getMonth() === m;
+  const today = dayKey(Date.now());
+  const pad = n => String(n).padStart(2, '0');
+  let cells = '';
+  const prevDays = new Date(y, m, 0).getDate();
+  for (let i = offset; i > 0; i--) cells += `<span class="day out">${prevDays - i + 1}</span>`;
+  for (let d = 1; d <= days; d++) {
+    const k = `${y}-${pad(m + 1)}-${pad(d)}`, cs = byDay.get(k);
+    const cls = 'day' + (k === today ? ' today' : '') + (k === cal.sel ? ' sel' : '') + (cs ? ' on' : '');
+    if (!cs) { cells += `<span class="${cls}">${d}</span>`; continue; }
+    const bg = cs.length === 1 ? cs[0]
+      : 'linear-gradient(90deg,' + cs.map((c, i) => `${c} ${i * 100 / cs.length}% ${(i + 1) * 100 / cs.length}%`).join(',') + ')';
+    cells += `<button class="${cls}" data-a="calday" data-k="${k}" style="background:${bg};--glow:${cs[0]}">${d}${cs.length > 1 ? `<small>${cs.length}×</small>` : ''}</button>`;
+  }
+  const total = offset + days, trail = (7 - total % 7) % 7;
+  for (let d = 1; d <= trail; d++) cells += `<span class="day out">${d}</span>`;
+  return `<div class="card cal">
+    <div class="cal-head">
+      <div>
+        <div class="cal-month">${MONTHS[m]} <span>${y}</span></div>
+        <div class="sub">${count ? `${count} ${count === 1 ? 'Training' : 'Trainings'}` : 'Noch kein Training'}</div>
+      </div>
+      <div class="cal-nav">
+        ${isNow ? '' : '<button class="cal-today" data-a="caltoday">Heute</button>'}
+        <button data-a="calnav" data-d="-1" aria-label="Vormonat">‹</button>
+        <button data-a="calnav" data-d="1" aria-label="Nächster Monat">›</button>
+      </div>
+    </div>
+    <div class="cal-grid wd">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(d => `<span>${d}</span>`).join('')}</div>
+    <div class="cal-grid">${cells}</div>
+    ${legend.size ? `<div class="legend">${[...legend].map(([n, l]) => `<span style="--c:${l.c}"><i></i>${esc(n)}<b>${l.n}</b></span>`).join('')}</div>` : ''}
+  </div>`;
+}
+
+function vHistory() {
+  const all = sortedHist();
+  if (!all.length) return `<h1>Verlauf</h1>${vCalendar()}<div class="empty"><b>Noch keine Workouts</b>Beendete Workouts erscheinen hier.</div>`;
+  const h = cal.sel ? all.filter(w => dayKey(w.end) === cal.sel) : all;
+  const filter = cal.sel ? `<button class="chip" data-a="calclear">${new Date(cal.sel + 'T12:00').toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })} <b>✕</b></button>` : '';
+  return `<h1>Verlauf</h1>${vCalendar()}${filter}` + h.map(w => {
+    const min = Math.max(1, Math.round((w.end - w.start) / 60000));
+    return `<div class="card">
+      <div class="hist-head"><div><div class="title"><i class="pdot" style="background:${wColor(w)}"></i>${esc(wName(w))}</div><div class="sub">${fmtDate(w.end)} · ${min} Min</div></div>
+      <button class="icon" data-a="histdel" data-id="${w.id}" aria-label="Löschen">✕</button></div>
+      ${w.exercises.map(e => `<div class="hist-ex"><b>${esc(exById(e.exId) ? exName(e.exId) : e.name)}</b><span>${e.sets.map(fmtSet).join(' · ')}</span></div>`).join('')}
+    </div>`;
+  }).join('');
+}
+
+function vData() {
+  return `<h1>Daten</h1>
+    <div class="card status"><span class="dot ${Sync.on ? 'on' : ''}"></span>
+      <div>${Sync.on ? 'Wird in deinem Claude-Konto gespeichert' : 'Auf diesem Gerät gespeichert'}
+      <div class="sub">${S.plans.length} Pläne · ${S.history.length} Workouts</div></div></div>
+    <div class="label">Backup</div>
+    <div class="stack">
+      <button class="btn ghost" data-a="export">Backup herunterladen</button>
+      <button class="btn ghost" data-a="import">Backup wiederherstellen</button>
+    </div>
+    <p class="sub" style="padding:12px 4px">Das Backup ist eine Datei mit allen Plänen und Workouts.${Sync.on ? '' : ' Mach ab und zu eins und leg es z. B. in iCloud ab, damit bei einem Handywechsel nichts verloren geht.'} Beim Wiederherstellen werden die aktuellen Daten ersetzt.</p>`;
+}
+
+/* Workout-Timer */
+function tick() {
+  const t = $('#timer');
+  if (!t || !S.active) return;
+  const s = Math.floor((Date.now() - S.active.start) / 1000);
+  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, sec = s % 60;
+  t.textContent = (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(sec).padStart(2, '0');
+}
+setInterval(tick, 1000);
+
+/* ---------- Aktionen ---------- */
+async function startWorkout(id) {
+  const p = plan(id);
+  if (!p) return;
+  if (!p.exercises.length) { toast('Füge zuerst Übungen hinzu'); view = { name: 'plan', id }; render(); return; }
+  if (S.active) {
+    if (S.active.planId === id) { view = { name: 'workout' }; render(); return; }
+    if (!await ask('Es läuft schon ein Workout', `„${S.active.planName}“ ist noch nicht beendet. Verwerfen und neu starten?`, 'Verwerfen', true)) return;
+  }
+  S.active = {
+    planId: p.id, planName: p.name || 'Workout', start: Date.now(),
+    exercises: p.exercises.map(e => ({
+      exId: canon(e.exId), name: exName(e.exId),
+      sets: Array.from({ length: e.sets }, () => ({ w: '', r: '', done: false }))
+    }))
+  };
+  save(); view = { name: 'workout' }; render(); scrollTo(0, 0);
+}
+
+async function finishWorkout() {
+  const a = S.active;
+  const exercises = a.exercises.map(e => ({
+    exId: canon(e.exId), name: exName(e.exId),
+    sets: e.sets.filter(s => s.done && num(s.r)).map(s => ({ w: num(s.w) || 0, r: num(s.r) }))
+  })).filter(e => e.sets.length);
+  if (!exercises.length) {
+    if (await ask('Keine Sätze abgehakt', 'Ohne abgehakte Sätze wird nichts gespeichert. Workout verwerfen?', 'Verwerfen', true)) {
+      S.active = null; save(); view = { name: 'plans' }; render();
+    }
+    return;
+  }
+  const open = a.exercises.reduce((n, e) => n + e.sets.filter(s => !s.done).length, 0);
+  if (!await ask('Workout beenden?', open ? `${open} ${open === 1 ? 'Satz ist' : 'Sätze sind'} nicht abgehakt und ${open === 1 ? 'wird' : 'werden'} nicht gespeichert.` : 'Alle Sätze sind abgehakt.', 'Speichern')) return;
+  const w = { id: uid(), planId: a.planId, planName: a.planName, planColor: (plan(a.planId) || {}).color, start: a.start, end: Date.now(), exercises };
+  S.history.push(w); S.active = null; save(); Sync.putWorkout(w);
+  view = { name: 'history' }; render(); scrollTo(0, 0); toast('Workout gespeichert 💪');
+}
+
+function leavePlanEditor() {
+  const p = plan(view.id);
+  if (p) {
+    if (!p.name.trim() && !p.exercises.length) S.plans = S.plans.filter(x => x !== p);
+    else if (!p.name.trim()) p.name = 'Unbenannt';
+    save();
+  }
+  view = { name: 'plans' };
+}
+
+async function exportData() {
+  const data = JSON.stringify({ app: 'gymtracker', version: 2, exportedAt: new Date().toISOString(), exercises: S.exercises, exAlias: S.exAlias, plans: S.plans, history: S.history }, null, 2);
+  const filename = 'gym-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+  if (window.claude && typeof window.claude.use === 'function') {
+    try {
+      const dl = await claude.use('downloads');
+      if (dl) { await dl.save({ filename, data }); return; }
+    } catch (e) { toast('Download abgebrochen'); return; }
+  }
+  // iPhone/Android: über das Teilen-Menü in „Dateien“ sichern
+  try {
+    const file = new File([data], filename, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Gym Tracker Backup' });
+      return;
+    }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  try {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+    a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  } catch (e) { toast('Download nicht möglich'); }
+}
+
+async function importData(file) {
+  let d;
+  try { d = JSON.parse(await file.text()); } catch (e) { toast('Datei nicht lesbar'); return; }
+  if (!d || !Array.isArray(d.plans) || !Array.isArray(d.history)) { toast('Kein gültiges Backup'); return; }
+  if (!await ask('Backup wiederherstellen?', `${d.plans.length} Pläne und ${d.history.length} Workouts. Deine aktuellen Daten werden ersetzt.`, 'Wiederherstellen', true)) return;
+  const newIds = new Set(d.history.map(w => w.id));
+  const removed = S.history.filter(w => !newIds.has(w.id)).map(w => w.id);
+  S.plans = d.plans; S.history = d.history; S.active = null;
+  S.exercises = Array.isArray(d.exercises) ? d.exercises : []; S.exAlias = d.exAlias || {};
+  migrate(S);
+  S.deleted = S.deleted.filter(id => !newIds.has(id)).concat(removed);
+  save();
+  removed.forEach(id => Sync.delWorkout(id));
+  S.history.forEach(w => Sync.putWorkout(w));
+  view = { name: 'plans' }; render(); toast('Backup wiederhergestellt');
+}
+
+/* Plan-Karte: kurz tippen = starten, gedrückt halten = bearbeiten */
+const lp = { timer: null, fired: false, x: 0, y: 0, el: null };
+const lpCancel = () => { clearTimeout(lp.timer); lp.timer = null; if (lp.el) lp.el.classList.remove('pressing'); };
+document.addEventListener('pointerdown', e => {
+  const c = e.target.closest('.plan[data-plan]');
+  if (!c || e.button > 0) return;
+  lp.fired = false; lp.x = e.clientX; lp.y = e.clientY; lp.el = c;
+  c.classList.add('pressing');
+  lp.timer = setTimeout(() => {
+    lp.timer = null; lp.fired = true; c.classList.remove('pressing');
+    try { navigator.vibrate && navigator.vibrate(15); } catch (_) {}
+    view = { name: 'plan', id: c.dataset.plan }; render(); scrollTo(0, 0);
+  }, 550);
+});
+document.addEventListener('pointermove', e => { if (lp.timer && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 10) lpCancel(); });
+document.addEventListener('pointerup', () => { lpCancel(); if (lp.fired) setTimeout(() => { lp.fired = false; }, 80); });
+document.addEventListener('pointercancel', lpCancel);
+document.addEventListener('contextmenu', e => { if (e.target.closest('.plan')) e.preventDefault(); });
+// den Klick, der auf das lange Drücken folgt, verschlucken
+document.addEventListener('click', e => { if (lp.fired) { lp.fired = false; e.preventDefault(); e.stopPropagation(); } }, true);
+
+document.addEventListener('click', async e => {
+  const pc = e.target.closest('.plan[data-plan]');
+  if (pc) { startWorkout(pc.dataset.plan); return; }
+  const b = e.target.closest('[data-a]');
+  if (!b) return;
+  const a = b.dataset.a, i = +b.dataset.i, d = +b.dataset.d;
+  const p = view.name === 'plan' ? plan(view.id) : null;
+  switch (a) {
+    case 'tab':
+      if (view.name === 'plan') leavePlanEditor();
+      view = { name: b.dataset.v }; render(); scrollTo(0, 0); break;
+    case 'back':
+      if (view.name === 'plan') leavePlanEditor(); else view = { name: 'plans' };
+      render(); scrollTo(0, 0); break;
+    case 'resume': view = { name: 'workout' }; render(); scrollTo(0, 0); break;
+    case 'newplan': {
+      const np = { id: uid(), name: '', exercises: [], color: nextColor(S) };
+      S.plans.push(np); save(); view = { name: 'plan', id: np.id }; render();
+      $('.name-input').focus(); break;
+    }
+    case 'start':
+      if (view.name === 'plan') leavePlanEditor();
+      startWorkout(b.dataset.id); break;
+    case 'exadd': {
+      const id = await pickExercise('Übung zum Plan hinzufügen', p.exercises.map(e => e.exId));
+      if (id) { p.exercises.push({ exId: id, sets: 3 }); save(); render(); }
+      break;
+    }
+    case 'wkexadd': {
+      const id = await pickExercise('Übung für dieses Training', S.active.exercises.map(e => e.exId));
+      if (id) {
+        S.active.exercises.push({ exId: id, name: exName(id), extra: true, sets: Array.from({ length: 3 }, () => ({ w: '', r: '', done: false })) });
+        save(); render();
+        const cards = document.querySelectorAll('.card.ex'); cards[cards.length - 1].scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      break;
+    }
+    case 'wkexdel': {
+      const ex = S.active.exercises[+b.dataset.e];
+      const n = ex.sets.filter(s => s.done).length;
+      if (n && !await ask(exName(ex.exId) + ' entfernen?', `${n} abgehakte${n === 1 ? 'r Satz geht' : ' Sätze gehen'} verloren. Der Plan bleibt unverändert.`, 'Entfernen', true)) break;
+      S.active.exercises.splice(+b.dataset.e, 1); save(); render(); break;
+    }
+    case 'exrename': {
+      const x = exById(b.dataset.id);
+      const name = await askText('Übung umbenennen', x.name);
+      if (!name || name === x.name) break;
+      const other = S.exercises.find(e => e !== x && norm(e.name) === norm(name));
+      if (other) { toast('Den Namen gibt es schon'); break; }
+      x.name = name; save(); render(); break;
+    }
+    case 'color': p.color = i; save(); render(); break;
+    case 'exdel': p.exercises.splice(i, 1); save(); render(); break;
+    case 'sets': p.exercises[i].sets = Math.min(12, Math.max(1, p.exercises[i].sets + d)); save(); render(); break;
+    case 'move': {
+      const j = i + d; if (j < 0 || j >= p.exercises.length) break;
+      [p.exercises[i], p.exercises[j]] = [p.exercises[j], p.exercises[i]]; save(); render(); break;
+    }
+    case 'plandel':
+      if (await ask('Plan löschen?', `„${p.name || 'Unbenannt'}“ wird gelöscht. Der Verlauf bleibt erhalten.`, 'Löschen', true)) {
+        S.plans = S.plans.filter(x => x !== p); save(); view = { name: 'plans' }; render();
+      }
+      break;
+    case 'check': {
+      const s = S.active.exercises[+b.dataset.e].sets[+b.dataset.s];
+      if (!s.done) {
+        if (!s.w && b.dataset.pw) s.w = b.dataset.pw;
+        if (!s.r && b.dataset.pr) s.r = b.dataset.pr;
+        if (!num(s.r)) { toast('Bitte Wiederholungen eintragen'); render(); break; }
+      }
+      s.done = !s.done;
+      const ex = S.active.exercises[+b.dataset.e];
+      if (ex.sets.every(x => x.done)) ex.open = false;
+      save(); render(); break;
+    }
+    case 'step': {
+      const s = S.active.exercises[+b.dataset.e].sets[+b.dataset.s], k = b.dataset.k;
+      const cur = num(s[k]) ?? num(b.dataset.ph) ?? 0;
+      const next = Math.max(0, cur + d);
+      s[k] = k === 'w' ? de(next) : String(Math.round(next));
+      save(); render(); break;
+    }
+    case 'extoggle': { const ex = S.active.exercises[+b.dataset.e]; ex.open = !ex.open; save(); render(); break; }
+    case 'sessdel': {
+      const w = S.history.find(w => w.id === b.dataset.id);
+      if (!w) break;
+      const name = exName(view.ex);
+      if (!await ask('Einheit löschen?', `${name} vom ${new Date(w.end).toLocaleDateString('de-DE')} wird gelöscht. Die anderen Übungen dieses Trainings bleiben.`, 'Löschen', true)) break;
+      w.exercises = w.exercises.filter(e => canon(e.exId) !== view.ex);
+      if (w.exercises.length) Sync.putWorkout(w);
+      else { S.history = S.history.filter(x => x !== w); S.deleted.push(w.id); Sync.delWorkout(w.id); }
+      save(); render(); toast('Einheit gelöscht'); break;
+    }
+    case 'calnav': {
+      const d = new Date(cal.y, cal.m + (+b.dataset.d), 1);
+      cal.y = d.getFullYear(); cal.m = d.getMonth(); cal.sel = null; render(); break;
+    }
+    case 'calday': cal.sel = cal.sel === b.dataset.k ? null : b.dataset.k; render(); break;
+    case 'calclear': cal.sel = null; render(); break;
+    case 'caltoday': cal.y = new Date().getFullYear(); cal.m = new Date().getMonth(); cal.sel = null; render(); break;
+    case 'pex': view = { name: 'progress', ex: b.dataset.id }; render(); scrollTo(0, 0); break;
+    case 'pback': view = { name: 'progress' }; render(); scrollTo(0, 0); break;
+    case 'setadd': S.active.exercises[+b.dataset.e].sets.push({ w: '', r: '', done: false }); save(); render(); break;
+    case 'setrem': S.active.exercises[+b.dataset.e].sets.pop(); save(); render(); break;
+    case 'finish': finishWorkout(); break;
+    case 'discard':
+      if (await ask('Workout verwerfen?', 'Alle Einträge dieses Workouts gehen verloren.', 'Verwerfen', true)) {
+        S.active = null; save(); view = { name: 'plans' }; render();
+      }
+      break;
+    case 'histdel':
+      if (await ask('Workout löschen?', 'Dieser Eintrag wird aus dem Verlauf entfernt.', 'Löschen', true)) {
+        const id = b.dataset.id;
+        S.history = S.history.filter(w => w.id !== id); S.deleted.push(id); save(); Sync.delWorkout(id); render();
+      }
+      break;
+    case 'export': exportData(); break;
+    case 'import': $('#importFile').value = ''; $('#importFile').click(); break;
+  }
+});
+
+document.addEventListener('input', e => {
+  const t = e.target, f = t.dataset.f;
+  if (!f) return;
+  if (f === 'planname') { plan(view.id).name = t.value; save(); }
+  else if (f === 'w' || f === 'r') {
+    const s = S.active.exercises[+t.dataset.e].sets[+t.dataset.s];
+    s[f] = t.value.replace(/[^0-9.,]/g, '');
+    if (t.value !== s[f]) t.value = s[f];
+    save();
+  }
+});
+/* Gewicht/Wdh.: beim Antippen wird der Wert markiert und die erste Eingabe überschreibt ihn */
+const armOverwrite = t => {
+  t.dataset.fresh = '1';
+  setTimeout(() => { try { t.setSelectionRange(0, t.value.length); } catch (_) {} }, 0);
+};
+document.addEventListener('focusin', e => { if (e.target.matches('.field input')) armOverwrite(e.target); });
+document.addEventListener('click', e => { if (e.target.matches('.field input')) armOverwrite(e.target); });
+document.addEventListener('beforeinput', e => {
+  const t = e.target;
+  if (!t.matches || !t.matches('.field input') || t.dataset.fresh !== '1') return;
+  t.dataset.fresh = '';
+  if (e.inputType === 'insertText' && e.data != null) { e.preventDefault(); t.value = e.data; }
+  else if (e.inputType.startsWith('delete')) { e.preventDefault(); t.value = ''; }
+  else return;
+  t.dispatchEvent(new Event('input', { bubbles: true }));
+});
+document.addEventListener('pointerdown', e => { if (e.target.closest('.arrows')) e.preventDefault(); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.target.blur(); });
+$('#importFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) importData(f); });
+
+render();
+Sync.init();
+</script>
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+</script>
+</body>
+</html>
