@@ -1,5 +1,5 @@
 // Offline-Speicher für den Gym Tracker
-const CACHE = 'gym-526dd553';
+const CACHE = 'gym-389914da';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -17,7 +17,8 @@ self.addEventListener('fetch', e => {
   if (req.mode === 'navigate') {
     e.respondWith((async () => {
       try {
-        const net = await Promise.race([fetch(req), new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 3000))]);
+        // no-store: immer die neueste Version von GitHub holen, nicht die zwischengespeicherte
+        const net = await Promise.race([fetch(req.url, { cache: 'no-store' }), new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 5000))]);
         const c = await caches.open(CACHE); c.put('./index.html', net.clone());
         return net;
       } catch (_) {
