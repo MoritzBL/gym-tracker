@@ -635,7 +635,7 @@ function spark(ss, color) {
   return `<svg class="spark" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline points="${pts.join(' ')}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${last[0]}" cy="${last[1]}" r="3" fill="${color}"/></svg>`;
 }
 function trend(ss) {
-  if (ss.length < 2) return '<span class="trend">neu</span>';
+  if (ss.length < 2) return '<span class="trend"></span>';
   const a = topSet(ss[0].sets), b = topSet(ss[ss.length - 1].sets);
   const bw = a.w === 0 && b.w === 0, d = bw ? b.r - a.r : b.w - a.w, u = bw ? ' Wdh.' : ' kg';
   return `<span class="trend${d > 0 ? ' up' : ''}">${d > 0 ? '▲ +' : d < 0 ? '▼ −' : '± '}${de(Math.abs(d))}${u}</span>`;
@@ -1021,6 +1021,15 @@ function animateCards(update, opts = {}) {
   if (scrollTarget != null) scrollTo({ top: scrollTarget, behavior: 'smooth' });
 }
 
+/* Übung fertig: zuklappen und die nächste offene aufklappen */
+function completeExercise(ei) {
+  const ex = S.active.exercises[ei];
+  ex.collapsed = true;
+  const nx = S.active.exercises.findIndex((x, i) => i > ei && x.sets.some(z => !z.done));
+  if (nx >= 0) S.active.exercises[nx].collapsed = false;
+  animateCards(() => { save(); render(); }, { completed: ei, reveal: nx >= 0 ? nx : null });
+}
+
 function popCheck(ei, si) {
   const b = document.querySelector(`.check[data-e="${ei}"][data-s="${si}"]`);
   if (b && b.animate && !reduceMotion()) b.animate([{ transform: 'scale(.8)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
@@ -1253,8 +1262,9 @@ document.addEventListener('touchstart', e => {
   if (e.touches.length !== 1 || !$('#dlg').classList.contains('hidden')) { swipe = null; return; }
   const t = e.touches[0], w = e.target.closest('.swipe-wrap');
   if (w) { swipe = { kind: 'del', w, fg: w.querySelector('.swipe-fg'), icon: w.querySelector('.swipe-bg svg'), x: t.clientX, y: t.clientY, dx: 0, axis: null }; return; }
-  if (!TABS.includes(view.name) || e.target.closest('#chart, input, .switch, .arrows')) { swipe = null; return; }
-  swipe = { kind: 'page', tab: TABS.indexOf(view.name), x: t.clientX, y: t.clientY, dx: 0, axis: null, target: null, v: 0, lt: Date.now(), lx: t.clientX };
+  const tab0 = view.name === 'workout' ? 0 : TABS.indexOf(view.name);
+  if (tab0 < 0 || e.target.closest('#chart, input, .switch, .arrows, .check')) { swipe = null; return; }
+  swipe = { kind: 'page', tab: tab0, x: t.clientX, y: t.clientY, dx: 0, axis: null, target: null, v: 0, lt: Date.now(), lx: t.clientX };
 }, { passive: true });
 
 document.addEventListener('touchmove', e => {
@@ -1287,6 +1297,9 @@ document.addEventListener('touchmove', e => {
     return;
   }
   if (swipe.target !== target) { buildGhost(target); swipe.target = target; }
+  const ind = $('#tabs .tab-ind');
+  ind.style.transition = 'none';
+  ind.style.transform = `translateX(${(swipe.tab - dx / W) * 100}%)`;
   g.style.transition = 'none';
   app.style.transform = `translateX(${dx}px)`;
   g.style.transform = `translateX(${dir * W + dx}px)`;
@@ -1318,7 +1331,7 @@ document.addEventListener('touchend', async () => {
     return;
   }
   const app = $('#app'), g = $('#ghost'), W = innerWidth;
-  if (sw.target === null) { app.style.transition = PAGE_EASE; app.style.transform = ''; return; }
+  if (sw.target === null) { app.style.transition = PAGE_EASE; app.style.transform = ''; const ind = $('#tabs .tab-ind'); ind.style.transition = ''; ind.style.transform = `translateX(${sw.tab * 100}%)`; return; }
   const dir = sw.target - sw.tab;
   const commit = Math.abs(sw.dx) > W * 0.28 || (Math.abs(sw.v) > 0.45 && Math.sign(sw.v) === -dir && Math.abs(sw.dx) > 25);
   app.style.transition = PAGE_EASE; g.style.transition = PAGE_EASE;
@@ -1334,7 +1347,11 @@ document.addEventListener('touchend', async () => {
     clearTimeout(timer); pageDone = null; paging = false;
     app.style.transition = 'none'; app.style.transform = ''; hideGhost();
   };
+  const ind = $('#tabs .tab-ind');
+  ind.style.transition = '';
+  ind.style.transform = `translateX(${(commit ? sw.target : sw.tab) * 100}%)`;
   if (commit) {
+    document.querySelectorAll('#tabs button').forEach((b, i) => b.classList.toggle('on', i === sw.target));
     app.style.transform = `translateX(${-dir * W}px)`;
     g.style.transform = 'translateX(0)';
   } else {
@@ -1437,11 +1454,7 @@ document.addEventListener('click', async e => {
       s.done = !s.done;
       const ei = +b.dataset.e, si = +b.dataset.s, ex = S.active.exercises[ei];
       if (ex.sets.every(x => x.done)) {
-        ex.collapsed = true;
-        // nächste offene Übung aufklappen
-        const nx = S.active.exercises.findIndex((x, i) => i > ei && x.sets.some(z => !z.done));
-        if (nx >= 0) S.active.exercises[nx].collapsed = false;
-        animateCards(() => { save(); render(); }, { completed: ei, reveal: nx >= 0 ? nx : null });
+        completeExercise(ei);
       } else {
         const wasCollapsed = !!document.querySelector(`.card.ex.collapsed[data-ex="${ei}"]`);
         save(); render();
@@ -1483,7 +1496,13 @@ document.addEventListener('click', async e => {
     case 'pex': view = { name: 'progress', ex: b.dataset.id }; render(); scrollTo(0, 0); break;
     case 'pback': view = { name: 'progress' }; render(); scrollTo(0, 0); break;
     case 'setadd': S.active.exercises[+b.dataset.e].sets.push({ w: '', r: '', done: false }); save(); render(); break;
-    case 'setrem': S.active.exercises[+b.dataset.e].sets.pop(); save(); render(); break;
+    case 'setrem': {
+      const ei = +b.dataset.e, ex = S.active.exercises[ei];
+      ex.sets.pop();
+      if (ex.sets.length && ex.sets.every(x => x.done)) completeExercise(ei);
+      else { save(); render(); }
+      break;
+    }
     case 'finish': finishWorkout(); break;
     case 'discard': discardWorkout(); break;
     case 'histdel':
