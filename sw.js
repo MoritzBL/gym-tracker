@@ -1,5 +1,5 @@
 // Offline-Speicher für den Gym Tracker
-const CACHE = 'gym-3ac106a0';
+const CACHE = 'gym-f518094b';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -27,4 +27,14 @@ self.addEventListener('fetch', e => {
     return;
   }
   e.respondWith(caches.match(req).then(hit => hit || fetch(req)));
+});
+
+// Tipp auf die Mitteilung: App öffnen bzw. nach vorne holen (das Training öffnet sich von selbst)
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of all) { if ('focus' in c) { c.postMessage({ type: 'open-workout' }); return c.focus(); } }
+    return self.clients.openWindow('./');
+  })());
 });
