@@ -1,5 +1,5 @@
 // Offline-Speicher für den Gym Tracker
-const CACHE = 'gym-29aa133b';
+const CACHE = 'gym-f027c58e';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -36,5 +36,20 @@ self.addEventListener('notificationclick', e => {
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const c of all) { if ('focus' in c) { c.postMessage({ type: 'open-workout' }); return c.focus(); } }
     return self.clients.openWindow('./');
+  })());
+});
+
+// Test aus der App: Mitteilungen vom Hintergrund-Teil aus löschen
+self.addEventListener('message', e => {
+  if (!e.data || e.data.type !== 'diag-clear') return;
+  e.waitUntil((async () => {
+    let before = 'Fehler', after = 'Fehler';
+    try {
+      const ns = await self.registration.getNotifications();
+      before = ns.length; ns.forEach(n => n.close());
+      await new Promise(r => setTimeout(r, 1000));
+      after = (await self.registration.getNotifications()).length;
+    } catch (err) {}
+    if (e.source) e.source.postMessage({ type: 'diag-result', before, after });
   })());
 });

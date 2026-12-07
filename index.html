@@ -20,7 +20,7 @@
   --r:14px;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--text);overscroll-behavior:none;
+html,body{margin:0;background:var(--bg);color:var(--text);overscroll-behavior:none;overflow-x:hidden;overflow-x:clip;
   font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 body{padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 96px);
   max-width:560px;margin:0 auto;min-height:100vh;min-height:100dvh}
@@ -192,6 +192,9 @@ button{touch-action:manipulation}
 .sm-del{font-size:14px;padding:10px;margin-top:6px}
 .ex-name{text-align:left;display:flex;align-items:center;gap:8px;padding:6px 0}
 .pen{color:var(--muted);font-size:14px;font-weight:400}
+.diag{font-size:14px;line-height:1.6;font-variant-numeric:tabular-nums;margin-top:10px}
+.diag.hidden{display:none}
+.diag-end{margin-top:8px;color:var(--accent)}
 /* Schalter */
 .setting{display:flex;align-items:center;gap:14px}
 .setting > div{flex:1}
@@ -222,10 +225,14 @@ button{touch-action:manipulation}
 .banner-big{display:block;width:100%;text-align:left;background:var(--accent);color:var(--accent-ink);border-radius:20px;padding:16px 18px}
 .swipe-wrap{position:relative;margin-bottom:18px;border-radius:20px;overflow:hidden;touch-action:pan-y}
 .swipe-wrap.small{border-radius:16px;margin:0 0 14px}
-.swipe-bg{position:absolute;inset:1px;border-radius:inherit;background:#7a2626;color:#fff;display:flex;align-items:center;justify-content:flex-end;padding-right:24px;transition:background .2s}
-.swipe-wrap.armed .swipe-bg{background:var(--danger)}
-.swipe-wrap.armed .swipe-bg svg{transform:scale(1.2)}
-.swipe-bg svg{transition:transform .2s}
+.swipe-bg{position:absolute;inset:0;border-radius:inherit;background:#d9363e;color:#fff;display:flex;align-items:center;justify-content:flex-end;padding-right:26px;visibility:hidden}
+.swipe-wrap.drag .swipe-bg{visibility:visible}
+.swipe-bg svg{opacity:.15;transform:scale(.75);transition:transform .18s cubic-bezier(.3,1.4,.5,1),opacity .1s}
+.swipe-wrap.small{margin-top:8px}
+#ghost{position:fixed;display:none;pointer-events:none;z-index:1;will-change:transform}
+#app{will-change:transform}
+#tabs{z-index:10}
+.dlg.closing{pointer-events:none}
 .swipe-fg{position:relative;will-change:transform}
 .banner-big:active{transform:scale(.98)}
 .wk-label.dark{color:var(--accent-ink)}
@@ -302,6 +309,7 @@ button{touch-action:manipulation}
 </head>
 <body>
 <main id="app"></main>
+<div id="ghost" aria-hidden="true"></div>
 <div id="live"></div>
 
 <nav id="tabs"><div class="in"><span class="tab-ind"></span>
@@ -473,17 +481,32 @@ function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
   clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 1800);
 }
+function openDlg(d) {
+  d.classList.remove('hidden', 'closing');
+  if (!d.animate || reduceMotion()) return;
+  d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
+  const box = d.firstElementChild;
+  if (box) box.animate([{ transform: 'translateY(40px) scale(.97)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: 'cubic-bezier(.2,.9,.25,1.05)' });
+}
+function closeDlg(d) {
+  if (!d.animate || reduceMotion()) { d.classList.add('hidden'); return; }
+  d.classList.add('closing');
+  const box = d.firstElementChild;
+  if (box) box.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(24px)', opacity: 0 }], { duration: 160, easing: 'ease-in', fill: 'forwards' });
+  d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'ease-in' }).onfinish = () => { if (d.classList.contains('closing')) d.classList.add('hidden'); d.classList.remove('closing'); };
+}
+
 function ask(title, text, ok, danger) {
   return new Promise(res => {
     const d = $('#dlg');
     d.innerHTML = `<div class="dlg-box"><h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}
       <div class="row"><button class="btn ghost" data-r="0">Abbrechen</button>
       <button class="btn ${danger ? 'danger' : 'primary'}" data-r="1">${esc(ok)}</button></div></div>`;
-    d.classList.remove('hidden');
+    openDlg(d);
     d.onclick = e => {
       const b = e.target.closest('[data-r]');
       if (!b && e.target !== d) return;
-      d.classList.add('hidden'); d.onclick = null;
+      closeDlg(d); d.onclick = null;
       res(!!b && b.dataset.r === '1');
     };
   });
@@ -496,9 +519,9 @@ function askText(title, value) {
       <input id="askT" class="pick-input" value="${esc(value)}" autocomplete="off" enterkeyhint="done">
       <div class="row" style="margin-top:14px"><button class="btn ghost" data-r="0">Abbrechen</button>
       <button class="btn primary" data-r="1">Speichern</button></div></div>`;
-    d.classList.remove('hidden');
+    openDlg(d);
     const i = $('#askT');
-    const done = v => { d.classList.add('hidden'); d.onclick = null; res(v); };
+    const done = v => { closeDlg(d); d.onclick = null; res(v); };
     i.onkeydown = e => { if (e.key === 'Enter') done(i.value.trim()); };
     d.onclick = e => {
       const b = e.target.closest('[data-r]');
@@ -518,7 +541,7 @@ function pickExercise(title, excludeIds) {
       <input id="pickQ" class="pick-input" placeholder="Übung suchen oder neu anlegen" autocomplete="off" enterkeyhint="done">
       <div id="pickList" class="pick-list"></div>
       <button class="btn ghost" data-r="cancel" style="margin-top:12px">Abbrechen</button></div>`;
-    d.classList.remove('hidden');
+    openDlg(d);
     const q = $('#pickQ'), list = $('#pickList');
     const draw = () => {
       const t = q.value.trim();
@@ -529,7 +552,7 @@ function pickExercise(title, excludeIds) {
         items.map(e => `<button class="pick-item" data-r="ex" data-id="${e.id}">${esc(e.name)}</button>`).join('') +
         (!t && !items.length ? `<div class="sub" style="padding:10px 4px">Tippe den Namen einer neuen Übung ein.</div>` : '');
     };
-    const done = v => { d.classList.add('hidden'); d.onclick = null; res(v); };
+    const done = v => { closeDlg(d); d.onclick = null; res(v); };
     q.oninput = draw;
     q.onkeydown = e => {
       if (e.key !== 'Enter') return;
@@ -550,7 +573,7 @@ function pickExercise(title, excludeIds) {
   });
 }
 
-const TRASH = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
+const TRASH = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9.5 7V5.5A1.5 1.5 0 0 1 11 4h2a1.5 1.5 0 0 1 1.5 1.5V7"/><path d="M6.5 7l.8 11.2A2 2 0 0 0 9.3 20h5.4a2 2 0 0 0 2-1.8L17.5 7"/></svg>';
 const BACK = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
 
 /* ---------- Ansichten ---------- */
@@ -566,12 +589,8 @@ function render() {
       b.querySelector('svg').animate([{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-4px) scale(1.12)' }, { transform: 'none' }], { duration: 320, easing: 'ease-out' });
   });
   $('#tabs .tab-ind').style.transform = `translateX(${tab * 100}%)`;
-  const topLive = S.active && tab !== 0 ? `<div class="swipe-wrap small"><div class="swipe-bg">${TRASH}</div>
-      <button class="swipe-fg live" data-a="resume"><span class="pulse"></span>
-      <span class="live-txt"><b>Training läuft</b><small>${esc(S.active.planName)}</small></span>
-      <span class="timer"></span><span class="live-go">Weiter ›</span></button></div>` : '';
   chartPts = null;
-  app.innerHTML = topLive + (v === 'plan' ? vPlan() : v === 'workout' ? vWorkout() : v === 'history' ? vHistory() : v === 'data' ? vData() : v === 'progress' ? vProgress() : vPlans());
+  app.innerHTML = pageHtml();
   tick();
   drawChart();
   if (tab !== lastTab && lastTab !== null && app.animate && !reduceMotion()) {
@@ -579,6 +598,14 @@ function render() {
     app.animate([{ opacity: 0, transform: `translateX(${dir * 18}px)` }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' });
   }
   lastTab = tab;
+}
+function pageHtml() {
+  const v = view.name, tab = TAB_OF[v] ?? 0;
+  const topLive = S.active && tab !== 0 ? `<div class="swipe-wrap small"><div class="swipe-bg">${TRASH}</div>
+      <button class="swipe-fg live" data-a="resume"><span class="pulse"></span>
+      <span class="live-txt"><b>Training läuft</b><small>${esc(S.active.planName)}</small></span>
+      <span class="timer"></span><span class="live-go">Weiter ›</span></button></div>` : '';
+  return topLive + (v === 'plan' ? vPlan() : v === 'workout' ? vWorkout() : v === 'history' ? vHistory() : v === 'data' ? vData() : v === 'progress' ? vProgress() : vPlans());
 }
 const TAB_OF = { plans: 0, plan: 0, workout: 0, progress: 1, history: 2, data: 3 };
 let lastTab = null;
@@ -913,10 +940,12 @@ function vData() {
       const ok = canNotify(), denied = ok && Notification.permission === 'denied', on = ok && S.notify && Notification.permission === 'granted';
       const sub = !ok ? 'Geht nur in der App auf dem Home-Bildschirm.'
         : denied ? 'Im iPhone blockiert: Einstellungen › Mitteilungen › Gym › Mitteilungen erlauben.'
-        : 'Solange ein Training läuft, liegt eine Mitteilung in der Mitteilungszentrale. Ein Tipp bringt dich direkt zurück.';
+        : 'Beim Start eines Trainings kommt eine Mitteilung. Ein Tipp darauf bringt dich direkt zurück ins Training.';
       return `<div class="card setting"><div><b>Mitteilung während des Trainings</b><div class="sub">${sub}</div></div>
         <button class="switch${on ? ' on' : ''}${!ok || denied ? ' off' : ''}" data-a="notify" role="switch" aria-checked="${on}" aria-label="Mitteilung während des Trainings"><i></i></button></div>`;
     })()}
+    ${canNotify() && Notification.permission === 'granted' ? `<button class="btn ghost" data-a="diag" style="margin-top:10px">Mitteilungen testen</button>
+      <div id="diag" class="card diag hidden"></div>` : ''}
     <p class="sub" style="padding:12px 4px">Das Backup ist eine Datei mit allen Plänen und Workouts.${Sync.on ? '' : ' Mach ab und zu eins und leg es z. B. in iCloud ab, damit bei einem Handywechsel nichts verloren geht.'} Beim Wiederherstellen werden die aktuellen Daten ersetzt.</p>`;
 }
 
@@ -976,8 +1005,9 @@ async function startWorkout(id) {
   workoutNotify();
 }
 
-async function discardWorkout() {
+async function discardWorkout(beforeRemove) {
   if (!await ask('Workout verwerfen?', 'Alle Einträge dieses Workouts gehen verloren.', 'Verwerfen', true)) return false;
+  if (beforeRemove) await beforeRemove();
   S.active = null; save();
   if (view.name === 'workout') view = { name: 'plans' };
   render(); toast('Workout verworfen');
@@ -1056,6 +1086,44 @@ function toggleNotify() {
   });
 }
 
+/* Test: kann die App ihre Mitteilungen ersetzen / löschen? */
+async function runDiag(btn) {
+  const box = $('#diag'), lines = [];
+  const out = (t, cls = '') => { lines.push(`<div class="${cls}">${t}</div>`); box.innerHTML = lines.join(''); };
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  btn.disabled = true; btn.textContent = 'Test läuft … App bitte offen lassen';
+  box.classList.remove('hidden'); box.innerHTML = '';
+  const reg = await swReg();
+  if (!reg) { out('❌ Kein Service Worker gefunden'); btn.disabled = false; return; }
+  const count = async () => { try { return (await reg.getNotifications()).length; } catch (e) { return 'Fehler: ' + e.message; } };
+  out('getNotifications vorhanden: ' + (reg.getNotifications ? 'ja' : 'nein'));
+  try { (await reg.getNotifications()).forEach(n => n.close()); } catch (e) {}
+  await wait(800);
+  out('Start – die App sieht: ' + await count());
+  await reg.showNotification('Test 1', { body: 'Erste Test-Mitteilung', tag: 'diag', icon: 'icon-192.png' });
+  await wait(1500);
+  out('1 gesendet – die App sieht: ' + await count());
+  await reg.showNotification('Test 2', { body: 'Zweite, gleiche Kennung', tag: 'diag', icon: 'icon-192.png' });
+  await wait(1500);
+  out('2. mit gleicher Kennung – die App sieht: ' + await count());
+  await wait(2500);
+  let ns = []; try { ns = await reg.getNotifications(); } catch (e) {}
+  ns.forEach(n => n.close());
+  await wait(1200);
+  out('Löschen in der App: vorher ' + ns.length + ', nachher ' + await count());
+  await reg.showNotification('Test 3', { body: 'Wird vom Hintergrund-Teil gelöscht', tag: 'diag3', icon: 'icon-192.png' });
+  await wait(1500);
+  const sw = await new Promise(res => {
+    const t = setTimeout(() => res(null), 4000);
+    const h = e => { if (e.data && e.data.type === 'diag-result') { clearTimeout(t); navigator.serviceWorker.removeEventListener('message', h); res(e.data); } };
+    navigator.serviceWorker.addEventListener('message', h);
+    (reg.active || navigator.serviceWorker.controller).postMessage({ type: 'diag-clear' });
+  });
+  out(sw ? `Löschen im Hintergrund-Teil: vorher ${sw.before}, nachher ${sw.after}` : 'Hintergrund-Teil hat nicht geantwortet');
+  out('<b>Fertig.</b> Wie viele „Test“-Mitteilungen siehst du jetzt in der Mitteilungszentrale? Schick mir die Zahl und einen Screenshot von diesem Kasten.', 'diag-end');
+  btn.disabled = false; btn.textContent = 'Mitteilungen testen';
+}
+
 /* Alle 7 Tage ans Backup erinnern (nur wenn die Daten nur auf dem Gerät liegen) */
 function backupReminder() {
   if (Sync.on || S.active || !S.history.length) return;
@@ -1067,11 +1135,11 @@ function backupReminder() {
     <p>${S.lastBackup ? 'Dein letztes Backup ist ' + Math.floor((now - S.lastBackup) / 864e5) + ' Tage alt.' : 'Du hast noch kein Backup gemacht.'}
     Speichere es in „Dateien“ (z. B. iCloud Drive). Nimm immer denselben Ordner, dann wird das alte ersetzt.</p>
     <div class="row"><button class="btn ghost" data-r="later">Später</button><button class="btn primary" data-r="now">Jetzt sichern</button></div></div>`;
-  d.classList.remove('hidden');
+  openDlg(d);
   d.onclick = e => {
     const b = e.target.closest('[data-r]');
     if (!b) return;
-    d.classList.add('hidden'); d.onclick = null;
+    closeDlg(d); d.onclick = null;
     if (b.dataset.r === 'now') exportData();
     else { S.backupSnooze = Date.now(); save(); }
   };
@@ -1121,65 +1189,114 @@ async function importData(file) {
 
 /* ---------- Wischgesten ---------- */
 const TABS = ['plans', 'progress', 'history', 'data'];
-let swipe = null, swipeBlock = 0;
+let swipe = null, swipeBlock = 0, paging = false;
 function goTab(name) {
   if (view.name === 'plan') leavePlanEditor();
   view = { name }; render(); scrollTo(0, 0);
 }
+function buildGhost(idx) {
+  const g = $('#ghost'), saved = view, savedPts = chartPts;
+  view = { name: TABS[idx] };
+  const html = pageHtml();
+  view = saved; chartPts = savedPts;
+  const r = $('#app').getBoundingClientRect();
+  g.innerHTML = html;
+  g.style.left = r.left + 'px'; g.style.width = r.width + 'px';
+  g.style.top = getComputedStyle(document.body).paddingTop;
+  g.style.display = 'block';
+  tick();
+}
+const hideGhost = () => { const g = $('#ghost'); g.style.display = 'none'; g.innerHTML = ''; g.style.transition = 'none'; g.style.transform = ''; };
+const PAGE_EASE = 'transform .32s cubic-bezier(.2,.8,.2,1)';
+
 document.addEventListener('touchstart', e => {
-  if (e.touches.length !== 1 || !$('#dlg').classList.contains('hidden')) { swipe = null; return; }
+  if (paging || e.touches.length !== 1 || !$('#dlg').classList.contains('hidden')) { swipe = null; return; }
   const t = e.touches[0], w = e.target.closest('.swipe-wrap');
-  if (w) { swipe = { kind: 'del', w, fg: w.querySelector('.swipe-fg'), x: t.clientX, y: t.clientY, dx: 0, axis: null }; return; }
+  if (w) { swipe = { kind: 'del', w, fg: w.querySelector('.swipe-fg'), icon: w.querySelector('.swipe-bg svg'), x: t.clientX, y: t.clientY, dx: 0, axis: null }; return; }
   if (!TABS.includes(view.name) || e.target.closest('#chart, input, .switch, .arrows')) { swipe = null; return; }
-  swipe = { kind: 'page', x: t.clientX, y: t.clientY, dx: 0, axis: null };
+  swipe = { kind: 'page', tab: TABS.indexOf(view.name), x: t.clientX, y: t.clientY, dx: 0, axis: null, target: null, v: 0, lt: Date.now(), lx: t.clientX };
 }, { passive: true });
+
 document.addEventListener('touchmove', e => {
   if (!swipe) return;
   const t = e.touches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
   if (!swipe.axis) {
-    if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-    swipe.axis = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
+    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+    swipe.axis = Math.abs(dx) > Math.abs(dy) * 1.15 ? 'x' : 'y';
     if (swipe.axis === 'x') lpCancel();
   }
   if (swipe.axis !== 'x') return;
   e.preventDefault();
   swipe.dx = dx;
   if (swipe.kind === 'del') {
-    const x = Math.min(0, dx);
+    const x = Math.min(0, dx), W = swipe.w.offsetWidth, p = Math.min(1, -x / (W * 0.4));
     swipe.fg.style.transition = 'none';
     swipe.fg.style.transform = `translateX(${x}px)`;
-    swipe.w.classList.toggle('armed', -x > swipe.w.offsetWidth * 0.4);
-  } else {
-    const tab = TABS.indexOf(view.name);
-    const edge = (dx > 0 && tab === 0) || (dx < 0 && tab === TABS.length - 1);
-    const app = $('#app');
-    app.style.transition = 'none';
-    app.style.transform = `translateX(${dx * (edge ? 0.12 : 0.35)}px)`;
-    app.style.opacity = String(1 - Math.min(Math.abs(dx) / 600, 0.35));
+    swipe.w.classList.add('drag');
+    swipe.w.classList.toggle('armed', p >= 1);
+    if (swipe.icon) { swipe.icon.style.opacity = String(Math.max(0.15, p)); swipe.icon.style.transform = `scale(${p >= 1 ? 1.15 : 0.75 + 0.25 * p})`; }
+    return;
   }
+  const now = Date.now();
+  swipe.v = (t.clientX - swipe.lx) / Math.max(1, now - swipe.lt); swipe.lx = t.clientX; swipe.lt = now;
+  const W = innerWidth, dir = dx < 0 ? 1 : -1, target = swipe.tab + dir, app = $('#app'), g = $('#ghost');
+  app.style.transition = 'none';
+  if (target < 0 || target >= TABS.length) {
+    if (swipe.target !== null) { hideGhost(); swipe.target = null; }
+    app.style.transform = `translateX(${dx * 0.15}px)`;
+    return;
+  }
+  if (swipe.target !== target) { buildGhost(target); swipe.target = target; }
+  g.style.transition = 'none';
+  app.style.transform = `translateX(${dx}px)`;
+  g.style.transform = `translateX(${dir * W + dx}px)`;
 }, { passive: false });
+
 document.addEventListener('touchend', async () => {
   const sw = swipe; swipe = null;
   if (!sw || sw.axis !== 'x') return;
   swipeBlock = Date.now();
   if (sw.kind === 'del') {
-    const fg = sw.fg, W = sw.w.offsetWidth;
-    fg.style.transition = 'transform .25s cubic-bezier(.2,.8,.2,1)';
+    const fg = sw.fg, W = sw.w.offsetWidth, reset = () => {
+      fg.style.transform = ''; sw.w.classList.remove('armed');
+      setTimeout(() => sw.w.classList.remove('drag'), 300);
+      if (sw.icon) { sw.icon.style.opacity = ''; sw.icon.style.transform = ''; }
+    };
+    fg.style.transition = 'transform .28s cubic-bezier(.2,.8,.2,1)';
     if (-sw.dx > W * 0.4) {
-      fg.style.transform = `translateX(${-W - 20}px)`;
-      const gone = await discardWorkout();
-      if (!gone) { fg.style.transform = ''; sw.w.classList.remove('armed'); }
-    } else { fg.style.transform = ''; sw.w.classList.remove('armed'); }
+      fg.style.transform = `translateX(${-W - 24}px)`;
+      const gone = await discardWorkout(() => new Promise(res => {
+        const w = sw.w;
+        if (!w.animate || reduceMotion()) return res();
+        const h = w.offsetHeight, mb = getComputedStyle(w).marginBottom, mt = getComputedStyle(w).marginTop;
+        w.style.overflow = 'hidden';
+        w.animate([{ height: h + 'px', opacity: 1, marginBottom: mb, marginTop: mt }, { height: '0px', opacity: 0, marginBottom: '0px', marginTop: '0px' }],
+          { duration: 280, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).onfinish = res;
+      }));
+      if (!gone) reset();
+    } else reset();
     return;
   }
-  const app = $('#app'), tab = TABS.indexOf(view.name);
-  const next = sw.dx < -70 ? tab + 1 : sw.dx > 70 ? tab - 1 : tab;
-  if (next !== tab && next >= 0 && next < TABS.length) {
-    app.style.transition = 'none'; app.style.transform = ''; app.style.opacity = '';
-    goTab(TABS[next]);
+  const app = $('#app'), g = $('#ghost'), W = innerWidth;
+  if (sw.target === null) { app.style.transition = PAGE_EASE; app.style.transform = ''; return; }
+  const dir = sw.target - sw.tab;
+  const commit = Math.abs(sw.dx) > W * 0.28 || (Math.abs(sw.v) > 0.45 && Math.sign(sw.v) === -dir && Math.abs(sw.dx) > 25);
+  app.style.transition = PAGE_EASE; g.style.transition = PAGE_EASE;
+  paging = true;
+  if (commit) {
+    app.style.transform = `translateX(${-dir * W}px)`;
+    g.style.transform = 'translateX(0)';
+    setTimeout(() => {
+      if (view.name === 'plan') leavePlanEditor();
+      view = { name: TABS[sw.target] };
+      lastTab = sw.target;
+      app.style.transition = 'none'; app.style.transform = '';
+      render(); scrollTo(0, 0); hideGhost(); paging = false;
+    }, 330);
   } else {
-    app.style.transition = 'transform .25s ease-out, opacity .25s ease-out';
-    app.style.transform = ''; app.style.opacity = '';
+    app.style.transform = '';
+    g.style.transform = `translateX(${dir * W}px)`;
+    setTimeout(() => { hideGhost(); paging = false; }, 330);
   }
 });
 // nach einem Wischen keinen Klick auslösen
@@ -1325,6 +1442,7 @@ document.addEventListener('click', async e => {
       break;
     case 'export': exportData(); break;
     case 'notify': toggleNotify(); break;
+    case 'diag': runDiag(b); break;
     case 'import': $('#importFile').value = ''; $('#importFile').click(); break;
   }
 });
@@ -1362,7 +1480,8 @@ $('#importFile').addEventListener('change', e => { const f = e.target.files[0]; 
 
 render();
 Sync.init().then(() => setTimeout(backupReminder, 600));
-document.addEventListener('visibilitychange', () => { if (document.hidden) workoutNotify(); });
+// Hinweis: Das iPhone lässt die App ihre alten Mitteilungen nicht zuverlässig ersetzen oder löschen.
+// Deshalb kommt pro Training nur eine Mitteilung – beim Start.
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
   if (e.data && e.data.type === 'open-workout' && S.active) { view = { name: 'workout' }; render(); scrollTo(0, 0); }
 });
