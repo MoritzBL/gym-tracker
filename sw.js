@@ -1,5 +1,5 @@
 // Offline-Speicher für den Gym Tracker
-const CACHE = 'gym-f518094b';
+const CACHE = 'gym-29aa133b';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

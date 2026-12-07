@@ -20,10 +20,10 @@
   --r:14px;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--text);
+html,body{margin:0;background:var(--bg);color:var(--text);overscroll-behavior:none;
   font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 body{padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 96px);
-  max-width:560px;margin:0 auto;min-height:100vh}
+  max-width:560px;margin:0 auto;min-height:100vh;min-height:100dvh}
 body.no-tabs{padding-bottom:calc(env(safe-area-inset-bottom) + 32px)}
 h1{font-size:28px;margin:8px 0 16px;letter-spacing:-.02em}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
@@ -82,9 +82,9 @@ input{font:inherit;color:var(--text)}
 .timer.big{font-size:32px;font-weight:800;letter-spacing:-.02em;color:var(--text);line-height:1.1}
 .pulse{width:9px;height:9px;border-radius:50%;background:var(--accent);flex:none;animation:pulse 1.6s ease-out infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(198,244,50,.55)}100%{box-shadow:0 0 0 10px rgba(198,244,50,0)}}
-#live{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 70px);display:flex;justify-content:center;padding:0 12px;z-index:9;pointer-events:none}
-.live{pointer-events:auto;display:flex;align-items:center;gap:12px;width:100%;max-width:536px;background:var(--accent);color:var(--accent-ink);
-  border-radius:16px;padding:12px 16px;box-shadow:0 10px 30px -10px rgba(0,0,0,.8);text-align:left}
+#live{display:none;position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 70px);display:flex;justify-content:center;padding:0 12px;z-index:9;pointer-events:none}
+.live{display:flex;align-items:center;gap:12px;width:100%;background:var(--accent);color:var(--accent-ink);
+  border-radius:16px;padding:12px 16px;text-align:left}
 .live .pulse{background:var(--accent-ink);animation-name:pulseDark}
 @keyframes pulseDark{0%{box-shadow:0 0 0 0 rgba(19,22,10,.5)}100%{box-shadow:0 0 0 9px rgba(19,22,10,0)}}
 .live-txt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
@@ -219,8 +219,14 @@ button{touch-action:manipulation}
 .trend.up{color:var(--accent)}
 .prow .arrow{color:var(--muted);font-size:20px}
 /* großes Training-läuft-Banner */
-.banner-big{display:block;width:100%;text-align:left;background:var(--accent);color:var(--accent-ink);border-radius:20px;
-  padding:16px 18px;margin-bottom:18px;box-shadow:0 12px 30px -14px rgba(198,244,50,.6)}
+.banner-big{display:block;width:100%;text-align:left;background:var(--accent);color:var(--accent-ink);border-radius:20px;padding:16px 18px}
+.swipe-wrap{position:relative;margin-bottom:18px;border-radius:20px;overflow:hidden;touch-action:pan-y}
+.swipe-wrap.small{border-radius:16px;margin:0 0 14px}
+.swipe-bg{position:absolute;inset:1px;border-radius:inherit;background:#7a2626;color:#fff;display:flex;align-items:center;justify-content:flex-end;padding-right:24px;transition:background .2s}
+.swipe-wrap.armed .swipe-bg{background:var(--danger)}
+.swipe-wrap.armed .swipe-bg svg{transform:scale(1.2)}
+.swipe-bg svg{transition:transform .2s}
+.swipe-fg{position:relative;will-change:transform}
 .banner-big:active{transform:scale(.98)}
 .wk-label.dark{color:var(--accent-ink)}
 .wk-label.dark .pulse{background:var(--accent-ink);animation-name:pulseDark}
@@ -544,6 +550,7 @@ function pickExercise(title, excludeIds) {
   });
 }
 
+const TRASH = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
 const BACK = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
 
 /* ---------- Ansichten ---------- */
@@ -559,13 +566,12 @@ function render() {
       b.querySelector('svg').animate([{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-4px) scale(1.12)' }, { transform: 'none' }], { duration: 320, easing: 'ease-out' });
   });
   $('#tabs .tab-ind').style.transform = `translateX(${tab * 100}%)`;
-  const live = $('#live'), showLive = !!S.active && tab !== 0;
-  document.body.classList.toggle('has-live', showLive);
-  live.innerHTML = showLive ? `<button class="live" data-a="resume"><span class="pulse"></span>
+  const topLive = S.active && tab !== 0 ? `<div class="swipe-wrap small"><div class="swipe-bg">${TRASH}</div>
+      <button class="swipe-fg live" data-a="resume"><span class="pulse"></span>
       <span class="live-txt"><b>Training läuft</b><small>${esc(S.active.planName)}</small></span>
-      <span class="timer"></span><span class="live-go">Weiter ›</span></button>` : '';
+      <span class="timer"></span><span class="live-go">Weiter ›</span></button></div>` : '';
   chartPts = null;
-  app.innerHTML = v === 'plan' ? vPlan() : v === 'workout' ? vWorkout() : v === 'history' ? vHistory() : v === 'data' ? vData() : v === 'progress' ? vProgress() : vPlans();
+  app.innerHTML = topLive + (v === 'plan' ? vPlan() : v === 'workout' ? vWorkout() : v === 'history' ? vHistory() : v === 'data' ? vData() : v === 'progress' ? vProgress() : vPlans());
   tick();
   drawChart();
   if (tab !== lastTab && lastTab !== null && app.animate && !reduceMotion()) {
@@ -714,10 +720,11 @@ function drawChart() {
 window.addEventListener('resize', () => drawChart());
 
 function vPlans() {
-  const banner = S.active ? `<button class="banner-big" data-a="resume">
+  const banner = S.active ? `<div class="swipe-wrap big"><div class="swipe-bg">${TRASH}</div>
+      <button class="swipe-fg banner-big" data-a="resume">
       <div class="wk-label dark"><span class="pulse"></span>Training läuft</div>
       <div class="bb-row"><span class="bb-name">${esc(S.active.planName)}</span><span class="timer bb-time"></span></div>
-      <div class="bb-go">Weiter zum Training <span>›</span></div></button>` : '';
+      <div class="bb-go">Weiter zum Training <span>›</span></div></button></div>` : '';
   const list = S.plans.length ? S.plans.map(p => {
     const last = lastOfPlan(p.id);
     const n = p.exercises.length;
@@ -969,6 +976,14 @@ async function startWorkout(id) {
   workoutNotify();
 }
 
+async function discardWorkout() {
+  if (!await ask('Workout verwerfen?', 'Alle Einträge dieses Workouts gehen verloren.', 'Verwerfen', true)) return false;
+  S.active = null; save();
+  if (view.name === 'workout') view = { name: 'plans' };
+  render(); toast('Workout verworfen');
+  return true;
+}
+
 async function finishWorkout() {
   const a = S.active;
   const exercises = a.exercises.map(e => ({
@@ -1014,9 +1029,11 @@ async function workoutNotify() {
   if (!S.notify || !S.active || !canNotify() || Notification.permission !== 'granted') return;
   const reg = await swReg(); if (!reg) return;
   const since = new Date(S.active.start).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  // alte Mitteilungen entfernen, damit sie sich nicht stapeln (das iPhone ersetzt sie nicht von selbst)
+  try { if (reg.getNotifications) (await reg.getNotifications()).forEach(n => n.close()); } catch (e) {}
   try {
     await reg.showNotification('🏋️ Training läuft · ' + S.active.planName, {
-      body: nextStep() + '\nGestartet um ' + since + ' Uhr', tag: 'workout', renotify: false, silent: true,
+      body: 'Tippe, um zum Training zurückzukehren.', tag: 'workout', renotify: false, silent: true,
       icon: 'icon-192.png', data: { url: './' }
     });
   } catch (e) {}
@@ -1024,7 +1041,7 @@ async function workoutNotify() {
 async function workoutNotifyClear() {
   if (!('serviceWorker' in navigator)) return;
   const reg = await swReg(); if (!reg || !reg.getNotifications) return;
-  try { (await reg.getNotifications({ tag: 'workout' })).forEach(n => n.close()); } catch (e) {}
+  try { (await reg.getNotifications()).forEach(n => n.close()); } catch (e) {}
 }
 function toggleNotify() {
   if (!canNotify()) { toast('Nur in der App vom Home-Bildschirm'); return; }
@@ -1102,6 +1119,72 @@ async function importData(file) {
   view = { name: 'plans' }; render(); toast('Backup wiederhergestellt');
 }
 
+/* ---------- Wischgesten ---------- */
+const TABS = ['plans', 'progress', 'history', 'data'];
+let swipe = null, swipeBlock = 0;
+function goTab(name) {
+  if (view.name === 'plan') leavePlanEditor();
+  view = { name }; render(); scrollTo(0, 0);
+}
+document.addEventListener('touchstart', e => {
+  if (e.touches.length !== 1 || !$('#dlg').classList.contains('hidden')) { swipe = null; return; }
+  const t = e.touches[0], w = e.target.closest('.swipe-wrap');
+  if (w) { swipe = { kind: 'del', w, fg: w.querySelector('.swipe-fg'), x: t.clientX, y: t.clientY, dx: 0, axis: null }; return; }
+  if (!TABS.includes(view.name) || e.target.closest('#chart, input, .switch, .arrows')) { swipe = null; return; }
+  swipe = { kind: 'page', x: t.clientX, y: t.clientY, dx: 0, axis: null };
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (!swipe) return;
+  const t = e.touches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
+  if (!swipe.axis) {
+    if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+    swipe.axis = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
+    if (swipe.axis === 'x') lpCancel();
+  }
+  if (swipe.axis !== 'x') return;
+  e.preventDefault();
+  swipe.dx = dx;
+  if (swipe.kind === 'del') {
+    const x = Math.min(0, dx);
+    swipe.fg.style.transition = 'none';
+    swipe.fg.style.transform = `translateX(${x}px)`;
+    swipe.w.classList.toggle('armed', -x > swipe.w.offsetWidth * 0.4);
+  } else {
+    const tab = TABS.indexOf(view.name);
+    const edge = (dx > 0 && tab === 0) || (dx < 0 && tab === TABS.length - 1);
+    const app = $('#app');
+    app.style.transition = 'none';
+    app.style.transform = `translateX(${dx * (edge ? 0.12 : 0.35)}px)`;
+    app.style.opacity = String(1 - Math.min(Math.abs(dx) / 600, 0.35));
+  }
+}, { passive: false });
+document.addEventListener('touchend', async () => {
+  const sw = swipe; swipe = null;
+  if (!sw || sw.axis !== 'x') return;
+  swipeBlock = Date.now();
+  if (sw.kind === 'del') {
+    const fg = sw.fg, W = sw.w.offsetWidth;
+    fg.style.transition = 'transform .25s cubic-bezier(.2,.8,.2,1)';
+    if (-sw.dx > W * 0.4) {
+      fg.style.transform = `translateX(${-W - 20}px)`;
+      const gone = await discardWorkout();
+      if (!gone) { fg.style.transform = ''; sw.w.classList.remove('armed'); }
+    } else { fg.style.transform = ''; sw.w.classList.remove('armed'); }
+    return;
+  }
+  const app = $('#app'), tab = TABS.indexOf(view.name);
+  const next = sw.dx < -70 ? tab + 1 : sw.dx > 70 ? tab - 1 : tab;
+  if (next !== tab && next >= 0 && next < TABS.length) {
+    app.style.transition = 'none'; app.style.transform = ''; app.style.opacity = '';
+    goTab(TABS[next]);
+  } else {
+    app.style.transition = 'transform .25s ease-out, opacity .25s ease-out';
+    app.style.transform = ''; app.style.opacity = '';
+  }
+});
+// nach einem Wischen keinen Klick auslösen
+document.addEventListener('click', e => { if (Date.now() - swipeBlock < 350) { e.preventDefault(); e.stopPropagation(); } }, true);
+
 /* Plan-Karte: kurz tippen = starten, gedrückt halten = bearbeiten */
 const lp = { timer: null, fired: false, x: 0, y: 0, el: null };
 const lpCancel = () => { clearTimeout(lp.timer); lp.timer = null; if (lp.el) lp.el.classList.remove('pressing'); };
@@ -1129,9 +1212,7 @@ document.addEventListener('click', async e => {
   const a = b.dataset.a, i = +b.dataset.i, d = +b.dataset.d;
   const p = view.name === 'plan' ? plan(view.id) : null;
   switch (a) {
-    case 'tab':
-      if (view.name === 'plan') leavePlanEditor();
-      view = { name: b.dataset.v }; render(); scrollTo(0, 0); break;
+    case 'tab': goTab(b.dataset.v); break;
     case 'back':
       if (view.name === 'plan') leavePlanEditor(); else view = { name: 'plans' };
       render(); scrollTo(0, 0); break;
@@ -1235,11 +1316,7 @@ document.addEventListener('click', async e => {
     case 'setadd': S.active.exercises[+b.dataset.e].sets.push({ w: '', r: '', done: false }); save(); render(); break;
     case 'setrem': S.active.exercises[+b.dataset.e].sets.pop(); save(); render(); break;
     case 'finish': finishWorkout(); break;
-    case 'discard':
-      if (await ask('Workout verwerfen?', 'Alle Einträge dieses Workouts gehen verloren.', 'Verwerfen', true)) {
-        S.active = null; save(); view = { name: 'plans' }; render();
-      }
-      break;
+    case 'discard': discardWorkout(); break;
     case 'histdel':
       if (await ask('Workout löschen?', 'Dieser Eintrag wird aus dem Verlauf entfernt.', 'Löschen', true)) {
         const id = b.dataset.id;
