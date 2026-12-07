@@ -92,7 +92,7 @@ input{font:inherit;color:var(--text)}
 .live-txt small{font-size:13px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .live .timer{font-size:22px;font-weight:800}
 .live-go{font-weight:700;font-size:14px;background:rgba(19,22,10,.12);padding:6px 10px;border-radius:10px}
-body.has-live{padding-top:calc(env(safe-area-inset-top) + 28px + var(--live-h, 66px))}
+body.has-live{padding-top:calc(env(safe-area-inset-top) + 36px + var(--live-h, 64px))}
 .btn.primary.ready{animation:ready 1.8s ease-in-out infinite}
 @keyframes ready{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
 .hist-toggle{display:flex;justify-content:space-between;align-items:center;width:100%;background:var(--card);border-radius:var(--r);
@@ -231,15 +231,17 @@ button{touch-action:manipulation}
 .swipe-wrap.drag .swipe-bg{visibility:visible}
 .swipe-bg svg{opacity:.15;transform:scale(.75);transition:transform .18s cubic-bezier(.3,1.4,.5,1),opacity .1s}
 .swipe-wrap.small{margin-top:4px}
-#livebar{position:fixed;top:calc(env(safe-area-inset-top) + 14px);left:0;right:0;z-index:16;display:flex;justify-content:center;padding:0 16px;pointer-events:none}
+#livebar{position:fixed;top:calc(env(safe-area-inset-top) + 22px);left:0;right:0;z-index:16;display:flex;justify-content:center;padding:0 16px;pointer-events:none}
 #livebar > *{pointer-events:auto;width:100%;max-width:528px}
 #livebar .swipe-wrap.small{margin:0}
 #livebar .live{padding:14px 16px}
 #livebar .live-txt b{font-size:16px}
 #livebar .live .timer{font-size:26px}
-#livebar.here .live-go{visibility:hidden}
 #livebar .live{height:64px}
-body.has-live #topcover{height:calc(env(safe-area-inset-top) + 22px + var(--live-h, 66px))}
+.wk-tool{display:flex;align-items:center;justify-content:space-between;height:64px}
+.wk-tool-time{display:flex;align-items:center;gap:10px}
+.wk-tool .timer{font-size:30px;font-weight:800;letter-spacing:-.02em}
+body.has-live #topcover{height:calc(env(safe-area-inset-top) + 30px + var(--live-h, 64px))}
 /* deckt den Bereich unter der Statusleiste ab, damit iOS dort nichts verschwommen darstellt */
 #topcover{position:fixed;top:0;left:0;right:0;height:calc(env(safe-area-inset-top) + 14px);background:var(--bg);z-index:15;pointer-events:none}
 #ghost{position:fixed;display:none;pointer-events:none;z-index:1;will-change:transform}
@@ -342,7 +344,7 @@ body.has-live #topcover{height:calc(env(safe-area-inset-top) + 22px + var(--live
 <script>
 /* ---------- Speicher ---------- */
 const KEY = 'gymtracker.v1';
-const APP_VERSION = '7f050d8c';
+const APP_VERSION = '7d0ee1f3';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const blank = () => ({ exercises: [], exAlias: {}, plans: [], history: [], deleted: [], active: null, updatedAt: 0 });
 const norm = s => String(s || '').trim().toLowerCase();
@@ -623,9 +625,9 @@ function renderLiveBar() {
   const show = !!S.active;
   const was = bar.dataset.on === '1';
   bar.dataset.on = show ? '1' : '0';
-  bar.classList.toggle('here', show && view.name === 'workout');
   document.body.classList.toggle('has-live', show);
   if (!show) {
+    bar.dataset.mode = '';
     if (was) {
       const h = parseFloat(getComputedStyle(document.body).getPropertyValue('--live-h')) || 66;
       bar.innerHTML = '';
@@ -633,13 +635,24 @@ function renderLiveBar() {
     }
     return;
   }
-  if (!(was && bar.firstElementChild && bar.dataset.plan === S.active.planName)) {
+  const mode = view.name === 'workout' ? 'tool' : 'banner';
+  if (mode === 'tool') {
+    if (bar.dataset.mode !== 'tool') {
+      bar.dataset.mode = 'tool'; bar.dataset.plan = '';
+      bar.innerHTML = `<div class="wk-tool"><button class="back" data-a="back">${BACK}<span>Pläne</span></button>
+        <span class="wk-tool-time"><span class="pulse"></span><span class="timer"></span></span></div>`;
+    }
+  } else if (!(was && bar.dataset.mode === 'banner' && bar.firstElementChild && bar.dataset.plan === S.active.planName)) {
+    const fresh = bar.dataset.mode !== 'banner';
+    bar.dataset.mode = 'banner';
     bar.dataset.plan = S.active.planName;
     bar.innerHTML = `<div class="swipe-wrap small"><div class="swipe-bg">${TRASH}</div>
       <button class="swipe-fg live" data-a="resume"><span class="pulse"></span>
       <span class="live-txt"><b>Training läuft</b><small>${esc(S.active.planName)}</small></span>
       <span class="timer"></span><span class="live-go">Weiter ›</span></button></div>`;
+    if (was && fresh && !reduceMotion()) bar.firstElementChild.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
   }
+  tick();
   document.body.style.setProperty('--live-h', bar.firstElementChild.offsetHeight + 'px');
   if (!was && bar.animate && !reduceMotion())
     bar.firstElementChild.animate([{ opacity: 0, transform: 'translateY(-12px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' });
@@ -875,8 +888,7 @@ function vWorkout() {
       <div class="set-actions"><button data-a="setadd" data-e="${ei}">+ Satz</button>${e.sets.length > 1 ? `<button data-a="setrem" data-e="${ei}">− Satz</button>` : ''}</div>
     </div>`;
   }).join('');
-  return `<div class="topbar"><button class="back" data-a="back">${BACK}<span>Pläne</span></button></div>
-    <div class="wk-head"><h1>${esc(a.planName)}</h1></div>
+  return `<div class="wk-head"><h1>${esc(a.planName)}</h1></div>
     ${ex || '<div class="empty">Keine Übungen in diesem Training.</div>'}
     <button class="btn add" data-a="wkexadd">+ Übung hinzufügen</button>
     <p class="hint">Hinzufügen und Entfernen gilt nur für dieses Training, der Plan bleibt gleich.</p>
