@@ -230,7 +230,10 @@ button{touch-action:manipulation}
 .swipe-bg{position:absolute;inset:0;border-radius:inherit;background:#d9363e;color:#fff;display:flex;align-items:center;justify-content:flex-end;padding-right:26px;visibility:hidden}
 .swipe-wrap.drag .swipe-bg{visibility:visible}
 .swipe-bg svg{opacity:.15;transform:scale(.75);transition:transform .18s cubic-bezier(.3,1.4,.5,1),opacity .1s}
-.swipe-wrap.small{margin-top:8px}
+.swipe-wrap.small{margin-top:4px}
+#livebar .live{padding:14px 16px}
+#livebar .live-txt b{font-size:16px}
+#livebar .live .timer{font-size:24px}
 /* deckt den Bereich unter der Statusleiste ab, damit iOS dort nichts verschwommen darstellt */
 #topcover{position:fixed;top:0;left:0;right:0;height:calc(env(safe-area-inset-top) + 14px);background:var(--bg);z-index:15;pointer-events:none}
 #ghost{position:fixed;display:none;pointer-events:none;z-index:1;will-change:transform}
@@ -313,6 +316,7 @@ button{touch-action:manipulation}
 </head>
 <body>
 <div id="topcover" aria-hidden="true"></div>
+<div id="livebar"></div>
 <main id="app"></main>
 <div id="ghost" aria-hidden="true"></div>
 <div id="live"></div>
@@ -331,7 +335,7 @@ button{touch-action:manipulation}
 <script>
 /* ---------- Speicher ---------- */
 const KEY = 'gymtracker.v1';
-const APP_VERSION = '389914da';
+const APP_VERSION = '6694fc6f';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const blank = () => ({ exercises: [], exAlias: {}, plans: [], history: [], deleted: [], active: null, updatedAt: 0 });
 const norm = s => String(s || '').trim().toLowerCase();
@@ -596,6 +600,7 @@ function render() {
   });
   $('#tabs .tab-ind').style.transform = `translateX(${tab * 100}%)`;
   chartPts = null;
+  renderLiveBar();
   app.innerHTML = pageHtml();
   tick();
   drawChart();
@@ -605,13 +610,25 @@ function render() {
   }
   lastTab = tab;
 }
-function pageHtml() {
-  const v = view.name, tab = TAB_OF[v] ?? 0;
-  const topLive = S.active && tab !== 0 ? `<div class="swipe-wrap small"><div class="swipe-bg">${TRASH}</div>
+/* „Training läuft“-Banner: steht außerhalb der Seite, wischt also nicht mit */
+function renderLiveBar() {
+  const bar = $('#livebar');
+  const show = !!S.active && view.name !== 'workout' && view.name !== 'plan';
+  const was = bar.dataset.on === '1';
+  bar.dataset.on = show ? '1' : '0';
+  if (!show) { bar.innerHTML = ''; return; }
+  if (was && bar.firstElementChild && bar.dataset.plan === S.active.planName) return;   // gleich lassen, nicht neu zeichnen
+  bar.dataset.plan = S.active.planName;
+  bar.innerHTML = `<div class="swipe-wrap small"><div class="swipe-bg">${TRASH}</div>
       <button class="swipe-fg live" data-a="resume"><span class="pulse"></span>
       <span class="live-txt"><b>Training läuft</b><small>${esc(S.active.planName)}</small></span>
-      <span class="timer"></span><span class="live-go">Weiter ›</span></button></div>` : '';
-  return topLive + (v === 'plan' ? vPlan() : v === 'workout' ? vWorkout() : v === 'history' ? vHistory() : v === 'data' ? vData() : v === 'progress' ? vProgress() : vPlans());
+      <span class="timer"></span><span class="live-go">Weiter ›</span></button></div>`;
+  if (!was && bar.animate && !reduceMotion())
+    bar.firstElementChild.animate([{ opacity: 0, transform: 'translateY(-10px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)' });
+}
+function pageHtml() {
+  const v = view.name;
+  return (v === 'plan' ? vPlan() : v === 'workout' ? vWorkout() : v === 'history' ? vHistory() : v === 'data' ? vData() : v === 'progress' ? vProgress() : vPlans());
 }
 const TAB_OF = { plans: 0, plan: 0, workout: 0, progress: 1, history: 2, data: 3 };
 let lastTab = null;
@@ -753,11 +770,7 @@ function drawChart() {
 window.addEventListener('resize', () => drawChart());
 
 function vPlans() {
-  const banner = S.active ? `<div class="swipe-wrap big"><div class="swipe-bg">${TRASH}</div>
-      <button class="swipe-fg banner-big" data-a="resume">
-      <div class="wk-label dark"><span class="pulse"></span>Training läuft</div>
-      <div class="bb-row"><span class="bb-name">${esc(S.active.planName)}</span><span class="timer bb-time"></span></div>
-      <div class="bb-go">Weiter zum Training <span>›</span></div></button></div>` : '';
+  const banner = '';
   const list = S.plans.length ? S.plans.map(p => {
     const last = lastOfPlan(p.id);
     const n = p.exercises.length;
@@ -1252,7 +1265,7 @@ function buildGhost(idx) {
   const r = $('#app').getBoundingClientRect();
   g.innerHTML = html;
   g.style.left = r.left + 'px'; g.style.width = r.width + 'px';
-  g.style.top = getComputedStyle(document.body).paddingTop;
+  g.style.top = Math.max(r.top, parseFloat(getComputedStyle(document.body).paddingTop)) + 'px';
   g.style.display = 'block';
   tick();
 }
