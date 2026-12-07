@@ -63,7 +63,12 @@ input{font:inherit;color:var(--text)}
 .name-input{width:100%;background:none;border:0;border-bottom:2px solid var(--line);
   font-size:28px;font-weight:700;padding:6px 2px;outline:none;letter-spacing:-.02em}
 .name-input:focus{border-color:var(--accent)}
-.ex-edit .row1{display:flex;gap:8px;align-items:center}
+.card.ex-edit{display:grid;grid-template-columns:22px 1fr 40px;grid-template-rows:auto auto;column-gap:10px;row-gap:8px;align-items:center;padding:12px 10px 14px 12px}
+.ex-edit .grip{grid-row:1 / span 2;grid-column:1;align-self:stretch;display:flex;align-items:center;justify-content:center;color:#4b5058;margin:0}
+.ex-edit .name-edit{grid-column:2;grid-row:1}
+.ex-edit .ee-del{grid-column:3;grid-row:1}
+.ex-edit .ee-sets{grid-column:2 / span 2;grid-row:2;display:flex;align-items:center;gap:12px}
+.ex-edit .name-edit-in{font-size:17px;padding:6px 0}
 .ex-edit .row1 input{flex:1;min-width:0;background:var(--card2);border:1px solid transparent;
   border-radius:10px;padding:11px 12px;outline:none}
 .ex-edit .row1 input:focus{border-color:var(--accent)}
@@ -296,23 +301,28 @@ body.has-live #topcover{height:calc(env(safe-area-inset-top) + 30px + var(--live
 .grip{color:#5b6068;display:flex;margin-left:-4px}
 .card.ex,.card.ex-edit{-webkit-touch-callout:none;position:relative}
 .ex-head,.ex-title,.last,.set-head,.num,.ex-edit .row2 .sub,.grip{-webkit-user-select:none;user-select:none}
-.card.dragging{z-index:6;box-shadow:0 18px 40px -12px rgba(0,0,0,.85),0 0 0 1.5px rgba(198,244,50,.45)}
+.card.dragging{z-index:6;background:var(--card2);box-shadow:0 16px 36px -14px rgba(0,0,0,.9)}
+.drop-slot{position:absolute;z-index:0;border:1.5px dashed var(--line);border-radius:var(--r);pointer-events:none;transition:top .22s cubic-bezier(.2,.8,.2,1),opacity .15s}
 .pick-head{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:12px 6px 4px}
 /* Plan-Karten (gedrückt halten) */
 .plan{position:relative;overflow:hidden;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
   transition:transform .25s cubic-bezier(.3,1.3,.5,1),box-shadow .25s}
-.plan::before{content:'';position:absolute;left:var(--x,50%);top:var(--y,50%);width:var(--d,600px);height:var(--d,600px);
-  margin:calc(var(--d,600px) / -2) 0 0 calc(var(--d,600px) / -2);border-radius:50%;pointer-events:none;
-  background:radial-gradient(circle,rgba(198,244,50,.22) 0%,rgba(198,244,50,.12) 45%,rgba(198,244,50,0) 70%);
-  transform:scale(0);opacity:0;transition:transform .25s ease-out,opacity .25s ease-out}
-.plan.pressing{transform:scale(.965);box-shadow:inset 0 0 0 1.5px rgba(198,244,50,.35);transition:transform .28s cubic-bezier(.3,.7,.4,1),box-shadow .28s}
-.plan.pressing::before{transform:scale(1);opacity:1;transition:transform .28s cubic-bezier(.3,.7,.4,1),opacity .08s}
+.plan::before{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:0 3px 3px 0;background:var(--accent);
+  transform:scaleX(0);transform-origin:left;pointer-events:none;transition:transform .2s ease-out}
+.plan:active{transform:scale(.98);background:var(--card2);transition:transform .1s,background .1s}
+.plan:has(.start-pill:active){transform:none;background:var(--card)}
+.plan .plan-main::after{content:''}
+.plan.pressing{transform:scale(.97);background:var(--card2);transition:transform .28s cubic-bezier(.3,.7,.4,1),background .28s}
+.plan.pressing::before{transform:scaleX(1);transition:transform .28s linear}
 .plan > *{position:relative}
 .start-pill{background:var(--accent);color:var(--accent-ink);font-weight:600;font-size:15px;padding:9px 16px;border-radius:12px;flex:none}
 .hint{color:var(--muted);font-size:13px;text-align:center;margin:4px 0 12px}
 .ex-name{flex:1;min-width:0}
 .ex-tools{display:flex;align-items:center;gap:2px}
-.icon.x{width:34px;height:34px;font-size:15px}
+.icon.x{width:32px;height:32px;font-size:14px;margin-left:-8px;flex:none}
+.ex-head .ex-title{flex:1;min-width:0}
+.ex-head .chev{width:32px;text-align:center;margin-right:-6px;flex:none}
+.card.ex .last{margin-left:30px}
 .extra{color:var(--accent)}
 /* Übungs-Auswahl */
 .dlg-box.sheet{max-height:calc(100% - 8px);display:flex;flex-direction:column}
@@ -390,7 +400,7 @@ body.typing #tabs{display:none}
 <script>
 /* ---------- Speicher ---------- */
 const KEY = 'gymtracker.v1';
-const APP_VERSION = 'd536e49a';
+const APP_VERSION = 'fc1f7584';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const blank = () => ({ exercises: [], exAlias: {}, plans: [], history: [], deleted: [], active: null, updatedAt: 0 });
 const norm = s => String(s || '').trim().toLowerCase();
@@ -968,7 +978,7 @@ function vPlans() {
       </div>
       <button class="start-pill" data-a="start" data-id="${p.id}">Start</button>
     </div>`;
-  }).join('') + `<p class="hint">Plan gedrückt halten zum Bearbeiten</p>`
+  }).join('')
     : `<div class="empty"><b>Noch keine Pläne</b>Leg einen Plan an, z. B. Push, Pull oder Beine.</div>`;
   return `<h1>Pläne</h1>${banner}${list}<button class="btn add" data-a="newplan">+ Neuer Plan</button>`;
 }
@@ -977,15 +987,12 @@ function vPlan() {
   const p = plan(view.id);
   if (!p) { view = { name: 'plans' }; return vPlans(); }
   const ex = p.exercises.map((e, i) => `<div class="card ex-edit">
-      <div class="row1">
-        <span class="grip" aria-hidden="true">${GRIP}</span>
-        ${nameInput(exById(e.exId) || { id: canon(e.exId), name: exName(e.exId) }, false)}
-        <button class="icon" data-a="exdel" data-i="${i}" aria-label="Aus Plan entfernen">✕</button>
-      </div>
-      <div class="row2">
+      <span class="grip" aria-hidden="true">${GRIP}</span>
+      ${nameInput(exById(e.exId) || { id: canon(e.exId), name: exName(e.exId) }, false)}
+      <button class="icon ee-del" data-a="exdel" data-i="${i}" aria-label="Aus Plan entfernen">✕</button>
+      <div class="ee-sets">
         <div class="stepper"><button data-a="sets" data-d="-1" data-i="${i}" aria-label="weniger">−</button><b>${e.sets}</b><button data-a="sets" data-d="1" data-i="${i}" aria-label="mehr">+</button></div>
         <span class="sub">${e.sets === 1 ? 'Satz' : 'Sätze'}</span>
-        <div class="move"><button class="icon" data-a="move" data-d="-1" data-i="${i}" ${i === 0 ? 'disabled style="opacity:.25"' : ''}>↑</button><button class="icon" data-a="move" data-d="1" data-i="${i}" ${i === p.exercises.length - 1 ? 'disabled style="opacity:.25"' : ''}>↓</button></div>
       </div>
     </div>`).join('');
   return `<div class="topbar"><button class="back" data-a="back">${BACK}<span>Pläne</span></button></div>
@@ -1017,8 +1024,9 @@ function vWorkout() {
     const collapsed = e.collapsed ?? (complete && !e.open);
     const nDone = e.sets.filter(s => s.done).length;
     const head = `<div class="ex-head tap" data-a="extoggle" data-e="${ei}">
+        <button class="icon x" data-a="wkexdel" data-e="${ei}" aria-label="Übung entfernen">✕</button>
         <div class="ex-title">${complete ? '✓ ' : ''}${esc(exName(e.exId))}</div>
-        <div class="ex-tools"><span class="chev">▼</span><button class="icon x" data-a="wkexdel" data-e="${ei}" aria-label="Übung entfernen">✕</button></div></div>`;
+        <span class="chev">▼</span></div>`;
     if (collapsed) {
       const info = complete ? e.sets.map(s => fmtSet({ w: num(s.w) || 0, r: num(s.r) })).join(' · ')
         : `${nDone}/${e.sets.length} Sätze${last ? ' · zuletzt ' + last.map(fmtSet).join(' · ') : ''}`;
@@ -1595,8 +1603,13 @@ function startDrag(p) {
   p.shift = p.heights[from] + gap;
   cards.forEach((c, i) => { if (i !== from) c.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1)'; });
   p.card.classList.add('dragging');
-  p.card.style.transition = 'box-shadow .2s, transform .15s';
-  p.card.style.transform = 'scale(1.03)';
+  p.card.style.transition = 'box-shadow .2s, transform .15s, background .2s';
+  p.card.style.transform = 'scale(1.02)';
+  const r0 = rects[from];
+  p.slot = document.createElement('div');
+  p.slot.className = 'drop-slot';
+  Object.assign(p.slot.style, { left: (r0.left + scrollX) + 'px', width: r0.width + 'px', height: r0.height + 'px', top: p.tops[from] + 'px' });
+  document.body.appendChild(p.slot);
   try { navigator.vibrate && navigator.vibrate(12); } catch (_) {}
   const loop = () => {
     if (drag !== p || !p.active) return;
@@ -1614,7 +1627,7 @@ function startDrag(p) {
 function dragMove(p) {
   const dy = (p.lastY - p.y) + (scrollY - p.startScroll);
   p.card.style.transition = 'box-shadow .2s';
-  p.card.style.transform = `translateY(${dy}px) scale(1.03)`;
+  p.card.style.transform = `translateY(${dy}px) scale(1.02)`;
   const center = p.tops[p.from] + p.heights[p.from] / 2 + dy;
   let to = p.from;
   p.cards.forEach((c, i) => {
@@ -1630,6 +1643,7 @@ function dragMove(p) {
     c.style.transform = s ? `translateY(${s}px)` : '';
   });
   if (to !== p.to) { p.to = to; try { navigator.vibrate && navigator.vibrate(5); } catch (_) {} }
+  if (p.slot) p.slot.style.top = (to > p.from ? p.tops[to] + p.heights[to] - p.heights[p.from] : to < p.from ? p.tops[to] : p.tops[p.from]) + 'px';
 }
 
 document.addEventListener('touchmove', e => {
@@ -1659,6 +1673,7 @@ function endDrag() {
   p.card.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1), box-shadow .22s';
   p.card.style.transform = `translateY(${finalDy}px) scale(1)`;
   p.card.classList.remove('dragging');
+  if (p.slot) { p.slot.style.opacity = '0'; setTimeout(() => p.slot.remove(), 250); }
   setTimeout(() => {
     if (from !== to) {
       const arr = view.name === 'workout' ? S.active.exercises : plan(view.id).exercises;
@@ -1681,7 +1696,7 @@ const lp = { timer: null, fired: false, x: 0, y: 0, el: null };
 const lpCancel = () => { clearTimeout(lp.timer); lp.timer = null; if (lp.el) lp.el.classList.remove('pressing'); };
 document.addEventListener('pointerdown', e => {
   const c = e.target.closest('.plan[data-plan]');
-  if (!c || e.button > 0 || e.target.closest('.start-pill')) return;
+  if (true || !c || e.button > 0 || e.target.closest('.start-pill')) return;   // Gedrückthalten abgeschaltet: Tippen öffnet den Plan
   lp.fired = false; lp.x = e.clientX; lp.y = e.clientY; lp.el = c;
   const r = c.getBoundingClientRect();
   c.style.setProperty('--x', (e.clientX - r.left) + 'px'); c.style.setProperty('--y', (e.clientY - r.top) + 'px');
@@ -1706,6 +1721,8 @@ document.addEventListener('contextmenu', e => { if (e.target.closest('.plan')) e
 document.addEventListener('click', e => { if (lp.fired) { lp.fired = false; e.preventDefault(); e.stopPropagation(); } }, true);
 
 document.addEventListener('click', async e => {
+  const pc = e.target.closest('.plan[data-plan]');
+  if (pc && !e.target.closest('.start-pill')) { view = { name: 'plan', id: pc.dataset.plan }; render(); scrollTo(0, 0); return; }
   const b = e.target.closest('[data-a]');
   if (!b) return;
   const a = b.dataset.a, i = +b.dataset.i, d = +b.dataset.d;
@@ -1742,7 +1759,7 @@ document.addEventListener('click', async e => {
     case 'wkexdel': {
       const ex = S.active.exercises[+b.dataset.e];
       const n = ex.sets.filter(s => s.done).length;
-      if (n && !await ask(exName(ex.exId) + ' entfernen?', `${n} abgehakte${n === 1 ? 'r Satz geht' : ' Sätze gehen'} verloren. Der Plan bleibt unverändert.`, 'Entfernen', true)) break;
+      if (!await ask(exName(ex.exId) + ' entfernen?', (n ? `${n} abgehakte${n === 1 ? 'r Satz geht' : ' Sätze gehen'} verloren. ` : 'Die Übung wird aus diesem Training entfernt. ') + 'Der Plan bleibt unverändert.', 'Entfernen', true)) break;
       S.active.exercises.splice(+b.dataset.e, 1); save(); render(); break;
     }
     case 'exrename': {
