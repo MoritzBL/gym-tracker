@@ -22,7 +22,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--text);overscroll-behavior:none;overflow-x:hidden;overflow-x:clip;
   font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-body{padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 96px);
+body{padding:calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 96px);
   max-width:560px;margin:0 auto;min-height:100vh;min-height:100dvh}
 body.no-tabs{padding-bottom:calc(env(safe-area-inset-bottom) + 32px)}
 h1{font-size:28px;margin:8px 0 16px;letter-spacing:-.02em}
@@ -112,6 +112,8 @@ button{touch-action:manipulation}
 .chev{color:var(--accent);font-size:14px;transition:transform .2s}
 .ex.complete{background:var(--done);box-shadow:inset 0 0 0 1px #3b4d1c}
 .ex.complete .ex-title{color:var(--accent)}
+.ex .chev{color:var(--muted)}
+.ex.complete .chev{color:var(--accent)}
 .ex.collapsed .chev{transform:rotate(-90deg)}
 .ex.collapsed .last{margin-bottom:0}
 .set-head,.set{display:grid;grid-template-columns:22px 1fr 1fr 44px;gap:6px;align-items:center}
@@ -229,6 +231,8 @@ button{touch-action:manipulation}
 .swipe-wrap.drag .swipe-bg{visibility:visible}
 .swipe-bg svg{opacity:.15;transform:scale(.75);transition:transform .18s cubic-bezier(.3,1.4,.5,1),opacity .1s}
 .swipe-wrap.small{margin-top:8px}
+/* deckt den Bereich unter der Statusleiste ab, damit iOS dort nichts verschwommen darstellt */
+#topcover{position:fixed;top:0;left:0;right:0;height:calc(env(safe-area-inset-top) + 14px);background:var(--bg);z-index:15;pointer-events:none}
 #ghost{position:fixed;display:none;pointer-events:none;z-index:1;will-change:transform}
 #app{will-change:transform}
 #tabs{z-index:10}
@@ -308,6 +312,7 @@ button{touch-action:manipulation}
 </style>
 </head>
 <body>
+<div id="topcover" aria-hidden="true"></div>
 <main id="app"></main>
 <div id="ghost" aria-hidden="true"></div>
 <div id="live"></div>
@@ -807,13 +812,16 @@ function vWorkout() {
   const ex = a.exercises.map((e, ei) => {
     const last = lastFor(e);
     const complete = e.sets.length > 0 && e.sets.every(s => s.done);
-    const collapsed = complete && !e.open;
-    const head = `<div class="ex-head${complete ? ' tap' : ''}" ${complete ? `data-a="extoggle" data-e="${ei}"` : ''}>
+    const collapsed = e.collapsed ?? (complete && !e.open);
+    const nDone = e.sets.filter(s => s.done).length;
+    const head = `<div class="ex-head tap" data-a="extoggle" data-e="${ei}">
         <div class="ex-title">${complete ? '✓ ' : ''}${esc(exName(e.exId))}</div>
-        <div class="ex-tools">${complete ? '<span class="chev">▼</span>' : ''}<button class="icon x" data-a="wkexdel" data-e="${ei}" aria-label="Übung entfernen">✕</button></div></div>`;
+        <div class="ex-tools"><span class="chev">▼</span><button class="icon x" data-a="wkexdel" data-e="${ei}" aria-label="Übung entfernen">✕</button></div></div>`;
     if (collapsed) {
-      return `<div class="card ex complete collapsed" data-ex="${ei}">${head}
-        <div class="last">${e.sets.map(s => fmtSet({ w: num(s.w) || 0, r: num(s.r) })).join(' · ')}</div></div>`;
+      const info = complete ? e.sets.map(s => fmtSet({ w: num(s.w) || 0, r: num(s.r) })).join(' · ')
+        : `${nDone}/${e.sets.length} Sätze${last ? ' · zuletzt ' + last.map(fmtSet).join(' · ') : ''}`;
+      return `<div class="card ex${complete ? ' complete' : ''} collapsed" data-ex="${ei}">${head}
+        <div class="last">${info}</div></div>`;
     }
     const rows = e.sets.map((s, si) => {
       const ref = (last && (last[si] || last[last.length - 1])) || null;
@@ -940,12 +948,10 @@ function vData() {
       const ok = canNotify(), denied = ok && Notification.permission === 'denied', on = ok && S.notify && Notification.permission === 'granted';
       const sub = !ok ? 'Geht nur in der App auf dem Home-Bildschirm.'
         : denied ? 'Im iPhone blockiert: Einstellungen › Mitteilungen › Gym › Mitteilungen erlauben.'
-        : 'Beim Start eines Trainings kommt eine Mitteilung. Ein Tipp darauf bringt dich direkt zurück ins Training.';
+        : 'Sperrst du während eines Trainings das Handy, kommt eine Mitteilung. Ein Tipp darauf bringt dich direkt zurück ins Training.';
       return `<div class="card setting"><div><b>Mitteilung während des Trainings</b><div class="sub">${sub}</div></div>
         <button class="switch${on ? ' on' : ''}${!ok || denied ? ' off' : ''}" data-a="notify" role="switch" aria-checked="${on}" aria-label="Mitteilung während des Trainings"><i></i></button></div>`;
     })()}
-    ${canNotify() && Notification.permission === 'granted' ? `<button class="btn ghost" data-a="diag" style="margin-top:10px">Mitteilungen testen</button>
-      <div id="diag" class="card diag hidden"></div>` : ''}
     <p class="sub" style="padding:12px 4px">Das Backup ist eine Datei mit allen Plänen und Workouts.${Sync.on ? '' : ' Mach ab und zu eins und leg es z. B. in iCloud ab, damit bei einem Handywechsel nichts verloren geht.'} Beim Wiederherstellen werden die aktuellen Daten ersetzt.</p>`;
 }
 
@@ -979,6 +985,42 @@ function animateCard(ei, update, becameComplete) {
     if (t) t.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.08)' }, { transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' });
   }
 }
+/* Alle Übungskarten gleichzeitig weich auf ihre neue Höhe bringen (zu- und aufklappen in einem Zug) */
+const EASE_IOS = 'cubic-bezier(.32,.72,0,1)';
+function animateCards(update, opts = {}) {
+  const before = new Map([...document.querySelectorAll('.card.ex')].map(c => [c.dataset.ex, c.getBoundingClientRect().height]));
+  update();
+  if (reduceMotion() || !document.body.animate) return;
+  const cards = [...document.querySelectorAll('.card.ex')];
+  // Ziel fürs Scrollen bestimmen, solange das Layout schon fertig ist
+  let scrollTarget = null;
+  if (opts.reveal != null) {
+    const c = cardEl(opts.reveal);
+    if (c) {
+      const r = c.getBoundingClientRect(), vh = innerHeight;
+      if (r.top < 90 || r.top > vh * 0.55) scrollTarget = Math.max(0, scrollY + r.top - 110);
+    }
+  }
+  cards.forEach(c => {
+    const h0 = before.get(c.dataset.ex);
+    if (h0 == null) return;
+    const h1 = c.getBoundingClientRect().height;
+    if (Math.abs(h1 - h0) < 1) return;
+    c.style.overflow = 'hidden';
+    const a = c.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: 420, easing: EASE_IOS });
+    a.onfinish = a.oncancel = () => { c.style.overflow = ''; };
+    if (h1 > h0) [...c.children].slice(1).forEach(ch => ch.animate(
+      [{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 280, delay: 140, easing: 'ease-out', fill: 'backwards' }));
+  });
+  if (opts.completed != null) {
+    const c = cardEl(opts.completed);
+    if (c) c.animate([{ backgroundColor: '#181a1e', boxShadow: 'inset 0 0 0 1px rgba(59,77,28,0)' },
+      { backgroundColor: getComputedStyle(c).backgroundColor, boxShadow: getComputedStyle(c).boxShadow }], { duration: 420, easing: 'ease-out' });
+  }
+  if (scrollTarget != null) scrollTo({ top: scrollTarget, behavior: 'smooth' });
+}
+
 function popCheck(ei, si) {
   const b = document.querySelector(`.check[data-e="${ei}"][data-s="${si}"]`);
   if (b && b.animate && !reduceMotion()) b.animate([{ transform: 'scale(.8)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
@@ -999,10 +1041,9 @@ async function startWorkout(id) {
     exercises: p.exercises.map(e => ({
       exId: canon(e.exId), name: exName(e.exId),
       sets: Array.from({ length: e.sets }, () => ({ w: '', r: '', done: false }))
-    }))
+    })).map((e, i) => Object.assign(e, { collapsed: i > 0 }))
   };
   save(); view = { name: 'workout' }; render(); scrollTo(0, 0);
-  workoutNotify();
 }
 
 async function discardWorkout(beforeRemove) {
@@ -1059,8 +1100,6 @@ async function workoutNotify() {
   if (!S.notify || !S.active || !canNotify() || Notification.permission !== 'granted') return;
   const reg = await swReg(); if (!reg) return;
   const since = new Date(S.active.start).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-  // alte Mitteilungen entfernen, damit sie sich nicht stapeln (das iPhone ersetzt sie nicht von selbst)
-  try { if (reg.getNotifications) (await reg.getNotifications()).forEach(n => n.close()); } catch (e) {}
   try {
     await reg.showNotification('🏋️ Training läuft · ' + S.active.planName, {
       body: 'Tippe, um zum Training zurückzukehren.', tag: 'workout', renotify: false, silent: true,
@@ -1189,7 +1228,7 @@ async function importData(file) {
 
 /* ---------- Wischgesten ---------- */
 const TABS = ['plans', 'progress', 'history', 'data'];
-let swipe = null, swipeBlock = 0, paging = false;
+let swipe = null, swipeBlock = 0, paging = false, pageDone = null;
 function goTab(name) {
   if (view.name === 'plan') leavePlanEditor();
   view = { name }; render(); scrollTo(0, 0);
@@ -1207,10 +1246,11 @@ function buildGhost(idx) {
   tick();
 }
 const hideGhost = () => { const g = $('#ghost'); g.style.display = 'none'; g.innerHTML = ''; g.style.transition = 'none'; g.style.transform = ''; };
-const PAGE_EASE = 'transform .32s cubic-bezier(.2,.8,.2,1)';
+const PAGE_EASE = 'transform .28s cubic-bezier(.2,.8,.2,1)';
 
 document.addEventListener('touchstart', e => {
-  if (paging || e.touches.length !== 1 || !$('#dlg').classList.contains('hidden')) { swipe = null; return; }
+  if (paging && pageDone) pageDone();   // laufende Wisch-Animation sofort abschließen, damit man direkt weiterwischen kann
+  if (e.touches.length !== 1 || !$('#dlg').classList.contains('hidden')) { swipe = null; return; }
   const t = e.touches[0], w = e.target.closest('.swipe-wrap');
   if (w) { swipe = { kind: 'del', w, fg: w.querySelector('.swipe-fg'), icon: w.querySelector('.swipe-bg svg'), x: t.clientX, y: t.clientY, dx: 0, axis: null }; return; }
   if (!TABS.includes(view.name) || e.target.closest('#chart, input, .switch, .arrows')) { swipe = null; return; }
@@ -1283,24 +1323,29 @@ document.addEventListener('touchend', async () => {
   const commit = Math.abs(sw.dx) > W * 0.28 || (Math.abs(sw.v) > 0.45 && Math.sign(sw.v) === -dir && Math.abs(sw.dx) > 25);
   app.style.transition = PAGE_EASE; g.style.transition = PAGE_EASE;
   paging = true;
+  let timer;
+  const finish = commit ? () => {
+    clearTimeout(timer); pageDone = null; paging = false;
+    view = { name: TABS[sw.target] };
+    lastTab = sw.target;
+    app.style.transition = 'none'; app.style.transform = '';
+    render(); scrollTo(0, 0); hideGhost();
+  } : () => {
+    clearTimeout(timer); pageDone = null; paging = false;
+    app.style.transition = 'none'; app.style.transform = ''; hideGhost();
+  };
   if (commit) {
     app.style.transform = `translateX(${-dir * W}px)`;
     g.style.transform = 'translateX(0)';
-    setTimeout(() => {
-      if (view.name === 'plan') leavePlanEditor();
-      view = { name: TABS[sw.target] };
-      lastTab = sw.target;
-      app.style.transition = 'none'; app.style.transform = '';
-      render(); scrollTo(0, 0); hideGhost(); paging = false;
-    }, 330);
   } else {
     app.style.transform = '';
     g.style.transform = `translateX(${dir * W}px)`;
-    setTimeout(() => { hideGhost(); paging = false; }, 330);
   }
+  pageDone = finish;
+  timer = setTimeout(finish, 300);
 });
 // nach einem Wischen keinen Klick auslösen
-document.addEventListener('click', e => { if (Date.now() - swipeBlock < 350) { e.preventDefault(); e.stopPropagation(); } }, true);
+document.addEventListener('click', e => { if (Date.now() - swipeBlock < 250) { e.preventDefault(); e.stopPropagation(); } }, true);
 
 /* Plan-Karte: kurz tippen = starten, gedrückt halten = bearbeiten */
 const lp = { timer: null, fired: false, x: 0, y: 0, el: null };
@@ -1392,8 +1437,11 @@ document.addEventListener('click', async e => {
       s.done = !s.done;
       const ei = +b.dataset.e, si = +b.dataset.s, ex = S.active.exercises[ei];
       if (ex.sets.every(x => x.done)) {
-        ex.open = false;
-        animateCard(ei, () => { save(); render(); }, true);
+        ex.collapsed = true;
+        // nächste offene Übung aufklappen
+        const nx = S.active.exercises.findIndex((x, i) => i > ei && x.sets.some(z => !z.done));
+        if (nx >= 0) S.active.exercises[nx].collapsed = false;
+        animateCards(() => { save(); render(); }, { completed: ei, reveal: nx >= 0 ? nx : null });
       } else {
         const wasCollapsed = !!document.querySelector(`.card.ex.collapsed[data-ex="${ei}"]`);
         save(); render();
@@ -1408,7 +1456,11 @@ document.addEventListener('click', async e => {
       s[k] = k === 'w' ? de(next) : String(Math.round(next));
       save(); render(); break;
     }
-    case 'extoggle': { const ei = +b.dataset.e, ex = S.active.exercises[ei]; ex.open = !ex.open; animateCard(ei, () => { save(); render(); }); break; }
+    case 'extoggle': {
+      const ei = +b.dataset.e, ex = S.active.exercises[ei];
+      const cur = ex.collapsed ?? (ex.sets.length > 0 && ex.sets.every(z => z.done) && !ex.open);
+      ex.collapsed = !cur; animateCards(() => { save(); render(); }); break;
+    }
     case 'histall': histAll = !histAll; histAnim = histAll; render(); histAnim = false; break;
     case 'sessdel': {
       const w = S.history.find(w => w.id === b.dataset.id);
@@ -1480,8 +1532,8 @@ $('#importFile').addEventListener('change', e => { const f = e.target.files[0]; 
 
 render();
 Sync.init().then(() => setTimeout(backupReminder, 600));
-// Hinweis: Das iPhone lässt die App ihre alten Mitteilungen nicht zuverlässig ersetzen oder löschen.
-// Deshalb kommt pro Training nur eine Mitteilung – beim Start.
+// Jedes Mal, wenn man die App verlässt oder das Handy sperrt, kommt eine Mitteilung.
+document.addEventListener('visibilitychange', () => { if (document.hidden) workoutNotify(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
   if (e.data && e.data.type === 'open-workout' && S.active) { view = { name: 'workout' }; render(); scrollTo(0, 0); }
 });
